@@ -255,6 +255,23 @@ function Results() {
   );
 }
 
+// One page failing to render shouldn't blank the whole app; keyed on the route, so navigating away resets it.
+class ErrorBoundary extends React.Component {
+  state = { error: null };
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="card empty">
+        <p>This page hit an error: {String(this.state.error.message || this.state.error)}</p>
+        <button className="btn" onClick={() => location.reload()}>Reload</button>
+      </div>
+    );
+  }
+}
+
 export default function App() {
   const hash = useHashRoute();
   const [theme, toggle] = useTheme();
@@ -269,7 +286,10 @@ export default function App() {
     const on = h === "#/" ? hash === "#/" || hash === "" || !!leadMatch : hash.startsWith(h);
     return <a href={h} className={on ? "active" : ""}>{label}</a>;
   };
-  useEffect(() => window.scrollTo(0, 0), [hash]);
+  useEffect(() => {
+    // Braces matter: newer Chrome returns a Promise from scrollTo, and React would call it as the cleanup.
+    window.scrollTo(0, 0);
+  }, [hash]);
   return (
     <>
       <header className="topbar">
@@ -290,7 +310,7 @@ export default function App() {
           </nav>
         </div>
       </header>
-      <main>{page}</main>
+      <main><ErrorBoundary key={hash}>{page}</ErrorBoundary></main>
     </>
   );
 }

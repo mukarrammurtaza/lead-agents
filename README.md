@@ -10,6 +10,8 @@ acts, a separate checker looks in the real systems: is the message in the mailbo
 calendar at that time with that attendee, does the CRM show that stage? A claim that doesn't check out turns
 red and the lead goes to a person. Every step (model call, tool call, check, decision) is traced per lead.
 
+![Lead page: the follow-up agent reported "email sent", the checker found no such email, and the lead stopped for a person](portfolio-upload/2-caught-false-claim.png)
+
 ## Measured accuracy
 
 On 41 fictional inbound leads with an answer key (see [the test set](#the-test-set)), model `qwen2.5:7b` on a
@@ -96,15 +98,60 @@ agent, the kind of step (model / tool / check / decision), input, output, time a
 
 ## The dashboard
 
-`http://localhost:8010`. Lead list with fit band, status and verified-claim count; per lead: their message,
-checked results (green / red with the evidence), the fit breakdown, CRM stage and notes, the email thread from
-Mailpit, and the run trace (click any step for its full input and output, including prompts).
+`http://localhost:8010`.
+
+![Pipeline: headline numbers, a stage bar to filter by, and every lead with its fit, status and checked claims](portfolio-upload/1-pipeline.png)
+
+**Leads.** Headline numbers (meetings booked from offers, leads waiting for a person, claims checked and false
+ones caught), a pipeline bar you can click to filter by stage, and the lead table: fit score, status with the
+reason, and how many of the agents' claims were confirmed.
+
+**A lead's page** reads top to bottom as what happened: what they asked, how they were researched and scored
+(points per criterion, so a score can be argued with), every email in the thread, and on the right each claim
+with the evidence the checker found. A caught claim shows as a red banner above everything else.
+
+![A booked lead: research and fit, the checked claims, and the meeting](portfolio-upload/3-booked-lead.png)
+
+Below that is the **run trace** as a timeline: every model call, tool call, check and decision with its time
+and tokens; click a step for its full input and output, prompts included
+([full page](docs/lead-page-full.png)).
+
+**Results** shows the measured accuracy from the latest eval run, and **Calendar** the sales calendar the
+booking agent reads and writes.
+
+| | |
+|---|---|
+| ![Measured results page](portfolio-upload/4-measured-results.png) | ![Sales calendar, work week](portfolio-upload/5-calendar.png) |
 
 To see the checker work, tick "simulate an email integration that says sent but sends nothing" on the new-lead
-form, or "a calendar that says booked but saves nothing" on the reply box.
+form, or "break the calendar" on a lead's reply box.
 
-When the orchestrator stops, the lead shows the reason and buttons for a person's decision (treat as
+When the orchestrator stops, the lead shows why and buttons for a person's decision (treat as
 hot / warm / cold, or disqualify); the lead then continues from there.
+
+The screenshots come from `python -m tools.demo_data`, which runs 16 of the fictional test leads through the
+real agents (two with an injected fault), then `tools/screenshots.sh` (headless Google Chrome on macOS, 1440×900, light and
+dark themes).
+
+## Real-data mode (optional)
+
+The demo and the numbers above are fictional. The same code also runs against real inputs, set in `.env`:
+
+- **Another customer profile.** `PROFILE=consulting` scores against an AI consulting offer instead of the
+  fictional Tidewell profile ([app/profiles/](app/profiles/)). Profiles are code: what the model is asked to
+  read, the points per criterion, and when to stop.
+- **Real company lookup.** The lead's own email domain's website, then Wikidata by exact name; free sources,
+  cached, and an outage sends the lead to a person rather than counting as "company doesn't exist".
+- **Real email and calendar.** Gmail (SMTP to send, IMAP to check Sent Mail) and Google Calendar (service
+  account; free/busy to find slots, events read back to verify). `REAL_ALLOWED_RECIPIENTS` is a hard
+  allowlist: in real mode nobody outside it can be emailed, whatever a form says.
+- **Real marketplace posts.** [eval/run_real.py](eval/run_real.py) runs the research agent on real job posts
+  kept outside git, and refuses to print accuracy until every label has been confirmed by a person, so the
+  numbers can't be graded against the system's own guesses.
+
+Status: wired up and unit-tested; the Gmail and Google Calendar path has not yet been run against real
+accounts, and real-post results will be published separately from the fictional numbers once labels are
+confirmed.
 
 ## MCP server
 
@@ -165,6 +212,15 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest -q
 ```
 
+Fill the dashboard with demo leads (runs them through the real agents, about 4 minutes) and retake the
+screenshots:
+
+```bash
+DATABASE_URL=postgresql+psycopg://leads:leads@localhost:5433/leads SMTP_PORT=1026 \
+  MAILPIT_API=http://localhost:8026 .venv/bin/python -m tools.demo_data
+./tools/screenshots.sh
+```
+
 ### Swap the model
 
 All model calls go through [app/llm.py](app/llm.py) (`llm.json(system, user) -> dict`). Set in `.env`:
@@ -190,11 +246,14 @@ Any OpenAI-compatible server (vLLM, LM Studio, Together, …) works with `openai
 | `POST` | `/api/leads/{id}/decision` | A person's answer when the orchestrator stopped: `{outcome: "scored", band}` or `{outcome: "disqualified"}` |
 | `GET` | `/api/calendar` | The sales calendar |
 | `GET` | `/api/stats` | Counts by status, claims verified / failed, tokens |
+| `GET` | `/api/eval` | The latest eval run's measures (the Results page) |
 
 ## Not done yet
 
 - **Slot holds.** Times offered to one lead aren't held, so two leads can pick the same slot; the second is
   told it's gone and offered new times (tested), but a hold would avoid the back-and-forth.
+- **Real-data results.** See [Real-data mode](#real-data-mode-optional): labels to confirm, and a first run
+  of the Gmail / Google Calendar path on real accounts.
 - **Email intake.** Leads arrive through the form/API; reading them from a mailbox isn't wired up yet.
 - Planned next: a prep agent (one-page brief before each call), chasing no-shows, replaying a failed run from
   the failed step, a cost column (local vs. Claude / OpenAI list prices), an "approve before sending" switch,
