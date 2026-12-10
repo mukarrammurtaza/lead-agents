@@ -15,7 +15,7 @@ from email.utils import make_msgid
 import httpx
 from sqlalchemy import select
 
-from . import config
+from . import config, real_backends
 from .config import as_utc
 from .db import CalendarEvent, Company, Contact, CrmNote, SessionLocal
 from .trace import NullTracer, Tracer
@@ -98,6 +98,14 @@ class Tools:
             h.output = {"result": out}
             return out
 
+    def web_company_lookup(self, email: str = "", company: str = "") -> dict | None:
+        """Real lookup: the email domain's own website, then Wikidata by exact name (app/web_lookup.py)."""
+        from . import web_lookup
+        with self._step("web_company_lookup", {"email": email, "company": company}) as h:
+            out = web_lookup.lookup(email=email, company=company)
+            h.output = {"result": out}
+            return out
+
     # ---- CRM -----------------------------------------------------------------------------------
 
     def crm_get_contact(self, email: str) -> dict | None:
@@ -156,8 +164,16 @@ class Tools:
         rows = s.scalars(select(CalendarEvent)).all()
         return [e for e in rows if overlaps(e.start, e.end, start, end)]
 
+    def _google_busy(self):
+        if not hasattr(self, "_busy"):  # one free/busy call per run, for the whole booking window
+            start = config.now()
+            self._busy = real_backends.gcal_busy(start, start + timedelta(days=31))
+        return self._busy
+
     def calendar_is_free(self, start: datetime) -> bool:
         end = start + timedelta(minutes=config.MEETING_MINUTES)
+        if config.CALENDAR_BACKEND == "google":  # your real calendar is the only truth
+            return not any(overlaps(b0, b1, start, end) for b0, b1 in self._google_busy())
         with SessionLocal() as s:
             return not self._events_between(s, start, end)
 
@@ -213,6 +229,17 @@ class Tools:
         with self._step("calendar_book", {"start": start, "attendee_email": attendee_email, "title": title}) as h:
             st = as_utc(datetime.fromisoformat(start))
             en = st + timedelta(minutes=config.MEETING_MINUTES)
+            if config.CALENDAR_BACKEND == "google":
+                self.__dict__.pop("_busy", None)  # re-read: someone may have booked it since we offered it
+                if not self.calendar_is_free(st):
+                    raise ValueError("slot taken on the Google calendar")
+                if "calendar_drop" in self.faults:
+                    out = {"id": "dropped", "title": title, "start": st.isoformat(), "end": en.isoformat(),
+                           "attendee_email": attendee_email.lower()}
+                    h.output = {"result": out, "fault": "calendar_drop"}
+                    return out
+                h.output = {"result": real_backends.gcal_insert(st, config.MEETING_MINUTES, title, attendee_email)}
+                return h.output["result"]
             with SessionLocal() as s:
                 clash = self._events_between(s, st, en)
                 if clash:
@@ -229,7 +256,9 @@ class Tools:
                 h.output = {"result": event_dict(ev)}
                 return h.output["result"]
 
-    def calendar_get_event(self, event_id: int) -> dict | None:
+    def calendar_get_event(self, event_id) -> dict | None:
+        if config.CALENDAR_BACKEND == "google":
+            return real_backends.gcal_get(str(event_id))
         with SessionLocal() as s:
             e = s.get(CalendarEvent, event_id)
             return event_dict(e) if e else None
@@ -247,10 +276,11 @@ class Tools:
         with self._step("email_send", {"to": to, "subject": subject, "body": body, "in_reply_to": in_reply_to,
                                        "has_invite": bool(ics)}) as h:
             msg = EmailMessage()
-            msg["From"] = sender or f"{config.SALES_NAME} <{config.SALES_EMAIL}>"
+            from . import profiles  # here, not at the top: the profiles import this module
+            msg["From"] = sender or f"{profiles.current().SELLER_NAME} <{config.SALES_EMAIL}>"
             msg["To"] = to
             msg["Subject"] = subject
-            msg["Message-ID"] = make_msgid(domain="tidewell.example")
+            msg["Message-ID"] = make_msgid(domain=config.SALES_EMAIL.split("@")[-1])
             if in_reply_to:
                 msg["In-Reply-To"] = in_reply_to
                 msg["References"] = in_reply_to
@@ -261,13 +291,18 @@ class Tools:
             if "email_drop" in self.faults:  # say "sent", send nothing
                 h.output = {"result": out, "fault": "email_drop"}
                 return out
-            with smtplib.SMTP(config.SMTP_HOST, config.SMTP_PORT, timeout=15) as smtp:
-                smtp.send_message(msg)
+            if config.EMAIL_BACKEND == "gmail":
+                real_backends.gmail_send(msg)  # refuses anyone not in REAL_ALLOWED_RECIPIENTS
+            else:
+                with smtplib.SMTP(config.SMTP_HOST, config.SMTP_PORT, timeout=15) as smtp:
+                    smtp.send_message(msg)
             h.output = {"result": out}
             return out
 
     def email_find(self, message_id: str) -> dict | None:
         """Look a message up in Mailpit by its Message-ID. This is the ground truth for 'email sent'."""
+        if config.EMAIL_BACKEND == "gmail":
+            return real_backends.gmail_find(message_id)
         mid = message_id.strip("<>")
         r = httpx.get(f"{config.MAILPIT_API}/api/v1/search", params={"query": f'message-id:"{mid}"'}, timeout=10)
         r.raise_for_status()
@@ -289,6 +324,9 @@ class Tools:
     def email_latest_from(self, sender: str) -> dict | None:
         """Newest message from `sender` to the sales inbox (a lead's reply)."""
         with self._step("email_latest_from", {"from": sender}) as h:
+            if config.EMAIL_BACKEND == "gmail":
+                h.output = {"result": real_backends.gmail_latest_from(sender)}
+                return h.output["result"]
             r = httpx.get(f"{config.MAILPIT_API}/api/v1/search",
                           params={"query": f"from:{sender} to:{config.SALES_EMAIL}", "limit": 1}, timeout=10)
             r.raise_for_status()
@@ -299,6 +337,8 @@ class Tools:
 
     def email_thread(self, address: str) -> list[dict]:
         """Every message to or from an address, oldest first (for the dashboard)."""
+        if config.EMAIL_BACKEND == "gmail":
+            return real_backends.gmail_thread(address)
         r = httpx.get(f"{config.MAILPIT_API}/api/v1/search", params={"query": address, "limit": 50}, timeout=10)
         r.raise_for_status()
         msgs = list(reversed(r.json().get("messages", [])))
@@ -317,8 +357,8 @@ def make_ics(event: dict, attendee: str) -> str:
     st = datetime.fromisoformat(event["start"]).astimezone(timezone.utc)
     en = datetime.fromisoformat(event["end"]).astimezone(timezone.utc)
     return "\r\n".join([
-        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Tidewell//lead-agents//EN", "METHOD:REQUEST", "BEGIN:VEVENT",
-        f"UID:{uuid.uuid5(uuid.NAMESPACE_URL, 'event-' + str(event['id']))}@tidewell.example",
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//lead-agents//EN", "METHOD:REQUEST", "BEGIN:VEVENT",
+        f"UID:{uuid.uuid5(uuid.NAMESPACE_URL, 'event-' + str(event['id']))}@lead-agents",
         f"DTSTAMP:{config.now().strftime(fmt)}", f"DTSTART:{st.strftime(fmt)}", f"DTEND:{en.strftime(fmt)}",
         f"SUMMARY:{event['title']}", f"ORGANIZER:mailto:{config.SALES_EMAIL}", f"ATTENDEE:mailto:{attendee}",
         "END:VEVENT", "END:VCALENDAR", ""])

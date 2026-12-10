@@ -21,4 +21,5 @@ export const api = {
   decide: (id, body) => call("POST", `/api/leads/${id}/decision`, body),
   calendar: () => call("GET", "/api/calendar?days=21"),
   stats: () => call("GET", "/api/stats"),
+  evalResults: () => call("GET", "/api/eval"),
 };

@@ -25,6 +25,12 @@ SALES_EMAIL = os.getenv("SALES_EMAIL", "sam@tidewell.example")
 SALES_NAME = os.getenv("SALES_NAME", "Sam Okafor")
 COMPANY_NAME = "Tidewell Automation"
 
+# Real mode (your own accounts; see app/real_backends.py). Default: Mailpit + the local calendar table.
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "mailpit")        # mailpit | gmail
+CALENDAR_BACKEND = os.getenv("CALENDAR_BACKEND", "local")    # local | google
+if EMAIL_BACKEND == "gmail":
+    SALES_EMAIL = os.getenv("GMAIL_USER", SALES_EMAIL)
+
 CALENDAR_TZ = ZoneInfo(os.getenv("CALENDAR_TZ", "Europe/London"))
 MEETING_MINUTES = 30
 

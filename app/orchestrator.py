@@ -23,7 +23,7 @@ from .verify import verify_claims
 
 def lead_dict(lead: Lead) -> dict:
     return {"id": lead.id, "name": lead.name, "email": lead.email.lower(), "company": lead.company,
-            "title": lead.title, "message": lead.message}
+            "title": lead.title, "message": lead.message, "source": (lead.memory or {}).get("source")}
 
 
 def _update_lead(lead_id: int, **fields):
@@ -115,7 +115,7 @@ def process_lead(lead_id: int, llm: LLM | None = None, faults: set[str] | None =
         failed = _checked(run_id, lead_id, [{"agent": "research", "kind": "crm_updated", "detail": {
             "email": lead["email"], "stage": stage, "fit_score": res.get("score")}}], rtools)
         if failed:
-            _stop_for_human(lead_id, tracer, "Unverified: " + failed[0]["evidence"])
+            _stop_for_human(lead_id, tracer, _caught(failed[0]))
             return "stopped"
         if res["outcome"] == "disqualified":
             tracer.record("orchestrator", "decision", "no_reply", output={"reason": res["reason"]})
@@ -133,7 +133,7 @@ def process_lead(lead_id: int, llm: LLM | None = None, faults: set[str] | None =
             return "stopped"
         failed = _checked(run_id, lead_id, out["claims"], ftools)
         if failed:
-            _stop_for_human(lead_id, tracer, "Unverified: " + failed[0]["evidence"])
+            _stop_for_human(lead_id, tracer, _caught(failed[0]))
             return "stopped"
         if out["offering"]:
             _update_lead(lead_id, status="awaiting_reply", status_reason="Offered 3 times; waiting for a reply.")
@@ -168,7 +168,7 @@ def process_reply(lead_id: int, llm: LLM | None = None, faults: set[str] | None 
             return "stopped"
         failed = _checked(run_id, lead_id, out["claims"], btools)
         if failed:
-            _stop_for_human(lead_id, tracer, "Unverified: " + failed[0]["evidence"])
+            _stop_for_human(lead_id, tracer, _caught(failed[0]))
             return "stopped"
         status = {"booked": "booked", "declined": "closed", "reoffered": "awaiting_reply"}[out["outcome"]]
         reason = {"booked": f"Meeting booked ({out.get('how')}).", "declined": "Lead declined.",
@@ -179,11 +179,22 @@ def process_reply(lead_id: int, llm: LLM | None = None, faults: set[str] | None 
     return _execute(lead_id, "reply", body, faults)
 
 
+AGENT_TEXT = {"followup": "follow-up", "booking": "booking", "research": "research"}
+CLAIM_TEXT = {"email_sent": "the email was sent", "meeting_booked": "the meeting was booked",
+              "crm_updated": "the CRM was updated"}
+
+
+def _caught(claim: dict) -> str:
+    return f"Caught: the {AGENT_TEXT.get(claim['agent'], claim['agent'])} agent said {CLAIM_TEXT.get(claim['kind'], claim['kind'])}, but the check failed."
+
+
 def simulate_reply(lead_id: int, text: str):
     """Demo/eval helper: the lead answers our email (sent through Mailpit like a real reply)."""
+    if config.EMAIL_BACKEND == "gmail":
+        raise RuntimeError("Real mode: reply from the lead's own mailbox instead, then use 'check for reply'.")
     with SessionLocal() as s:
         lead = s.get(Lead, lead_id)
         mem = lead.memory or {}
         email, name = lead.email, lead.name
-    Tools().email_send(config.SALES_EMAIL, f"Re: your enquiry to {config.COMPANY_NAME}", text,
+    Tools().email_send(config.SALES_EMAIL, followup.subject_line(), text,
                        in_reply_to=(mem.get("followup") or {}).get("message_id"), sender=f"{name} <{email}>")

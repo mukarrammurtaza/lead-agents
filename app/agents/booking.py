@@ -10,7 +10,7 @@ from datetime import datetime
 from .. import config
 from ..llm import LLM, LLMError
 from ..tools import WEEKDAYS, Tools, make_ics, slot_label
-from .followup import signature, times_block
+from .followup import signature, subject_line, times_block
 
 AGENT = "booking"
 INTENTS = {"accept", "propose", "decline", "unclear"}
@@ -146,7 +146,7 @@ def run(lead: dict, memory: dict, llm: LLM, tools: Tools) -> dict:
     if reading["intent"] == "decline":
         body = (f"Hi {lead['name'].split()[0]},\n\nThanks for letting me know. If anything changes, just reply to "
                 f"this email." + signature())
-        sent = tools.email_send(lead["email"], f"Re: your enquiry to {config.COMPANY_NAME}", body,
+        sent = tools.email_send(lead["email"], subject_line(), body,
                                 in_reply_to=reply["message_id"])
         tools.crm_update(lead["email"], "closed_lost", note="Lead declined a call.")
         return {**base, "outcome": "declined", "claims": [
@@ -169,7 +169,7 @@ def run(lead: dict, memory: dict, llm: LLM, tools: Tools) -> dict:
         body = (f"Hi {lead['name'].split()[0]},\n\nSorry, I can't do {asked if slot else 'that time'}. "
                 f"These are the nearest times I have free:\n\n{times_block(new)}\n\n"
                 f"Just reply with the one that suits you." + signature())
-        sent = tools.email_send(lead["email"], f"Re: your enquiry to {config.COMPANY_NAME}", body,
+        sent = tools.email_send(lead["email"], subject_line(), body,
                                 in_reply_to=reply["message_id"])
         return {**base, "outcome": "reoffered", "slots": new, "claims": [
             {"agent": AGENT, "kind": "email_sent", "detail": {"message_id": sent["message_id"], "to": lead["email"],

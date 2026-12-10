@@ -1,7 +1,9 @@
 """Rules that code owns: scoring, the fact check, the calendar, parsing model output."""
 import pytest
 
-from app.agents import booking, research
+from app.agents import booking
+from app.profiles import consulting
+from app.profiles import tidewell as research
 from app.agents.followup import unsupported
 from app.llm import LLMError, _parse_json
 from app.tools import Tools
@@ -11,7 +13,7 @@ STRONG = {"category": "buyer", "need": "strong", "need_summary": "x", "timeline"
 
 
 def test_score_ideal_customer_is_hot():
-    pts, parts = research.score(COMPANY, "Head of Operations", STRONG)
+    pts, parts = research.score(COMPANY, {"title": "Head of Operations"}, STRONG)
     assert pts == 100 and research.band(pts) == "hot"
     assert {p["criterion"] for p in parts} == {"industry", "size", "region", "role", "need", "timeline"}
 
@@ -23,7 +25,7 @@ def test_score_ideal_customer_is_hot():
     ({"industry": "manufacturing", "employees": 35, "region": "UK"}, "Owner", "strong", "warm"),
 ])
 def test_bands(company, title, need, band):
-    pts, _ = research.score(company, title, {**STRONG, "need": need})
+    pts, _ = research.score(company, {"title": title}, {**STRONG, "need": need})
     assert research.band(pts) == band
 
 
@@ -112,3 +114,37 @@ def test_ground_treats_auto_replies_as_unclear():
 def test_tidy_removes_model_greeting_and_sign_off():
     from app.agents.followup import tidy
     assert tidy("Hi Fiona, thank you for reaching out. Talk soon. Best regards.") == "Thank you for reaching out. Talk soon."
+
+
+def test_consulting_budget_parsing():
+    assert consulting.parse_budget("$1,500 fixed") == ("fixed", 1500)
+    assert consulting.parse_budget("22-29/hr") == ("hourly", 29)
+    assert consulting.parse_budget("hourly, not stated") == ("unknown", None)
+    assert consulting.parse_budget("commission only") == ("commission", 0)
+
+
+def test_consulting_score_rewards_advice_from_a_good_client():
+    company = {"matched_by": "marketplace_client_record", "country": "United States", "total_spent": 17633,
+               "payment_verified": True, "budget": "40-60/hr"}
+    read = {"need": "advice", "need_summary": "x", "author_role": "owner"}
+    pts, _ = consulting.score(company, {}, read)
+    assert pts == 100 and consulting.band(pts) == "hot"
+    cheap = {**company, "budget": "$50 fixed", "total_spent": 0, "country": "Nepal"}
+    pts, _ = consulting.score(cheap, {}, {**read, "need": "other_ai", "author_role": "unknown"})
+    assert consulting.band(pts) == "cold"
+
+
+def test_real_mode_only_emails_allowlisted_addresses(monkeypatch):
+    from email.message import EmailMessage
+
+    from app import real_backends
+    monkeypatch.setattr(real_backends, "ALLOWED", {"me@example.com"})
+    real_backends.guard("Me <me@example.com>")  # allowed: no error
+    for to in ("stranger@example.com", "me@example.com.evil.test", "", "ME@EXAMPLE.COM, other@example.com"):
+        msg = EmailMessage()
+        msg["To"] = to
+        try:
+            real_backends.gmail_send(msg)  # must refuse before any network call
+        except real_backends.RecipientNotAllowed:
+            continue
+        raise AssertionError(f"sent to {to!r}")

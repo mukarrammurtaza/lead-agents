@@ -6,3 +6,6 @@ web/node_modules/
 web/dist/
 .env
 eval/results/
+
+# Real data: never committed
+private/

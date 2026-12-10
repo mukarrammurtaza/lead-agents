@@ -8,14 +8,14 @@ nothing is sent and a human gets the draft.
 import json
 import re
 
-from .. import config
+from .. import config, profiles
 from ..llm import LLM, LLMError
 from ..tools import Tools
 
 AGENT = "followup"
 
-SYSTEM = f"""You write the main paragraph of a reply to a sales enquiry, as {config.SALES_NAME} from {config.COMPANY_NAME}.
-{config.COMPANY_NAME} builds workflow automation and AI agents for operations teams.
+SYSTEM = """You write the main paragraph of a reply to a sales enquiry, as {seller} from {company}.
+{company} offers {services}.
 
 Return ONLY a JSON object: {{"paragraph": "<one paragraph, 40 to 90 words>"}}
 
@@ -33,7 +33,7 @@ CALL_TO_ACTION = ("I have these times free for a 30-minute intro call:\n\n{times
 
 ALWAYS_OK = {"i", "hi", "hello", "dear", "thanks", "thank", "best", "ai", "crm", "erp", "uk", "eu", "us",
              "monday", "tuesday", "wednesday", "thursday", "friday", "ok", "faq", "api", "pdf", "email",
-             "tidewell", "automation", "sam", "okafor"}
+             "automation"}
 RISKY_PHRASES = ("case stud", "clients like", "our clients", "helped companies", "we have helped", "we've helped",
                  "guarantee", "discount", "free trial", "%", "$", "£", "€", "years of experience")
 
@@ -45,7 +45,8 @@ def _words(text: str) -> set[str]:
 def unsupported(body: str, facts_text: str) -> list[str]:
     """Things in the draft that the facts don't support. Empty list = passes."""
     problems = []
-    allowed_words = _words(facts_text) | ALWAYS_OK
+    p = profiles.current()
+    allowed_words = _words(facts_text) | ALWAYS_OK | _words(f"{p.SELLER_NAME} {p.SELLER_COMPANY}")
     allowed_numbers = set(re.findall(r"\d+", facts_text))
     for num in re.findall(r"\d+", body):
         if num not in allowed_numbers:
@@ -78,9 +79,7 @@ def facts_for(lead: dict, research: dict) -> dict:
     facts = {"lead_first_name": lead["name"].split()[0], "lead_name": lead["name"], "lead_title": lead["title"],
              "lead_company": c.get("name") or lead["company"], "their_message": lead["message"],
              "what_they_want": read.get("need_summary", ""),
-             "our_company": config.COMPANY_NAME, "our_services": "workflow automation and AI agents for operations "
-             "teams: order processing, invoice and document handling, scheduling, customer email triage, CRM data "
-             "entry, reporting"}
+             "our_company": profiles.current().SELLER_COMPANY, "our_services": profiles.current().SERVICES}
     if research.get("outcome") == "scored" and research["band"] == "cold":
         facts["why_not_a_fit_now"] = [p["reason"] for p in research["breakdown"] if p["points"] == 0]
     return facts
@@ -94,7 +93,9 @@ def draft(llm: LLM, tools: Tools, facts: dict, offering: bool) -> tuple[str, lis
     body = ""
     for attempt in (1, 2):
         try:
-            res = tools.tracer.llm(AGENT, llm, f"write_reply#{attempt}", SYSTEM, user)
+            p = profiles.current()
+            system = SYSTEM.format(seller=p.SELLER_NAME, company=p.SELLER_COMPANY, services=p.SERVICES)
+            res = tools.tracer.llm(AGENT, llm, f"write_reply#{attempt}", system, user)
             body = str(res.data.get("paragraph", "")).strip()
             body = tidy(body)
         except LLMError as e:
@@ -114,7 +115,12 @@ def draft(llm: LLM, tools: Tools, facts: dict, offering: bool) -> tuple[str, lis
 
 
 def signature() -> str:
-    return f"\n\nBest,\n{config.SALES_NAME}\n{config.COMPANY_NAME}"
+    p = profiles.current()
+    return f"\n\nBest,\n{p.SELLER_NAME}\n{p.SELLER_COMPANY}"
+
+
+def subject_line() -> str:
+    return f"Re: your enquiry to {profiles.current().SELLER_COMPANY}"
 
 
 def times_block(slots: list[dict]) -> str:
@@ -136,7 +142,7 @@ def run(lead: dict, research: dict, llm: LLM, tools: Tools) -> dict:
     if offering:
         body += "\n\n" + CALL_TO_ACTION.format(times=times_block(slots))
     body += signature()
-    subject = f"Re: your enquiry to {config.COMPANY_NAME}"
+    subject = subject_line()
     sent = tools.email_send(lead["email"], subject, body)
     stage = "contacted" if offering else "nurture"
     tools.crm_update(lead["email"], stage, note=f"Reply sent ({'offered 3 times' if offering else 'nurture'}).")

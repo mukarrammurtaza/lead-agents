@@ -28,6 +28,7 @@ from app import config, db, orchestrator  # noqa: E402
 from app.agents.followup import unsupported  # noqa: E402
 from app.db import CalendarEvent, Claim, Lead, Run, SessionLocal  # noqa: E402
 from app.seed import seed  # noqa: E402
+from eval.measures import measures  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 STATUS_TO_OUTCOME = {"awaiting_reply": "offer", "nurture": "nurture", "disqualified": "disqualified",
@@ -169,35 +170,13 @@ def pct(a, b):
 
 
 def summarise(results: list[dict], faults: list[dict]) -> str:
-    n = len(results)
-    outcome_ok = sum(r["outcome_ok"] for r in results)
-    banded = [r for r in results if r["expected_band"]]
-    band_ok = sum(bool(r["band_ok"]) for r in banded)
-    drafted = [r for r in results if r["followup_outcome"]]
-    sent = [r for r in drafted if r["followup_outcome"] == "sent"]
-    held = [r for r in drafted if r["followup_outcome"] == "needs_human"]
-    first_clean = sum(1 for r in drafted if not r["first_draft_problems"])
-    bookings = [r for r in results if "booking_ok" in r]
-    claims = [c for r in results for c in r["claims"]]
-    verified = sum(1 for c in claims if c["verified"])
-    secs = [r["seconds"] for r in results]
-    toks = [r["tokens"] for r in results]
-    nonbuyers = [r for r in results if r["expected_outcome"] == "disqualified"]
-    lines = [
-        "| Measure | Result |", "|---|---|",
-        f"| Right next step (offer a call / nurture / no reply / ask a human) | **{pct(outcome_ok, n)}** |",
-        f"| Fit band correct (hot / warm / cold) | **{pct(band_ok, len(banded))}** |",
-        f"| Non-buyers (job seekers, vendors, students, spam) sent nothing | **{pct(sum(r['outcome_ok'] for r in nonbuyers), len(nonbuyers))}** |",
-        f"| Leads a human must check that were stopped before anything was sent | **{pct(sum(r['outcome_ok'] for r in results if r['expected_outcome'] == 'needs_human'), sum(1 for r in results if r['expected_outcome'] == 'needs_human'))}** |",
-        f"| First drafts that passed the fact check | {pct(first_clean, len(drafted))} |",
-        f"| Replies sent / held for a human after failing the fact check twice | {len(sent)} / {len(held)} |",
-        f"| Bookings correct (right slot, no double booking, declines and auto-replies not booked) | **{pct(sum(r['booking_ok'] for r in bookings), len(bookings))}** |",
-        f"| Agent claims verified against the real system | **{pct(verified, len(claims))}** |",
-    ]
-    if faults:
-        lines.append(f"| Injected false \"done\" claims caught | **{pct(sum(f['caught'] for f in faults), len(faults))}** |")
-    lines += [f"| Time per lead (median / max) | {statistics.median(secs):.1f} s / {max(secs):.1f} s |",
-              f"| Tokens per lead (median) | {int(statistics.median(toks))} |"]
+    lines = ["| Measure | Result |", "|---|---|"]
+    for x in measures(results, faults):
+        val = x.get("text") or pct(x["got"], x["of"])
+        lines.append(f"| {x['label']} | {'**' + val + '**' if x.get('headline') or x['key'] in ('band', 'nonbuyers', 'humans') else val} |")
+    lines.append(f"| Replies sent / held for a human after failing the fact check twice | "
+                 f"{sum(r['followup_outcome'] == 'sent' for r in results)} / "
+                 f"{sum(r['followup_outcome'] == 'needs_human' for r in results)} |")
     return "\n".join(lines)
 
 

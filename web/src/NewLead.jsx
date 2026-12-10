@@ -39,11 +39,13 @@ export default function NewLead() {
   };
   return (
     <form className="card new-lead" onSubmit={submit}>
-      <h2>New lead</h2>
-      <p className="muted">
+      <div>
+        <h2>New lead</h2>
+        <p className="muted" style={{ margin: "4px 0 0" }}>
         What a website contact form would send. Companies come from a fictional directory (see <code>data/companies.json</code>);
         all email goes to Mailpit.
-      </p>
+        </p>
+      </div>
       <div className="chips">
         {Object.entries(EXAMPLES).map(([k, v]) => (
           <button type="button" key={k} className="chip" onClick={() => setForm({ ...v, email: v.email.replace("@", `+${Date.now() % 10000}@`) })}>
@@ -63,7 +65,7 @@ export default function NewLead() {
         Simulate an email integration that says “sent” but sends nothing (watch the check catch it)
       </label>
       {error && <p className="error">{error}</p>}
-      <button type="submit">Submit lead</button>
+      <div><button className="btn" type="submit">Submit lead</button></div>
     </form>
   );
 }

@@ -153,6 +153,19 @@ def calendar(days: int = 21):
     return Tools().calendar_list(days)
 
 
+@app.get("/api/eval")
+def eval_results():
+    """Latest eval run (eval/run_eval.py), for the dashboard's results page."""
+    import json
+    from eval.measures import measures
+    path = config.ROOT / "eval" / "results" / "latest.json"
+    if not path.exists():
+        raise HTTPException(404, "No eval run yet: python -m eval.run_eval")
+    d = json.loads(path.read_text())
+    return {"model": d["model"], "minutes": d["minutes"], "leads": len(d["leads"]),
+            "measures": measures(d["leads"], d["faults"])}
+
+
 @app.get("/api/stats")
 def stats():
     with SessionLocal() as s:

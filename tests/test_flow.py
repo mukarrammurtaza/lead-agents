@@ -133,7 +133,7 @@ def test_email_that_never_sent_is_caught(mailbox):
     orchestrator.process_lead(lid, FakeLLM(scripted()), faults={"email_drop"})
     lead, claims, _ = get(lid)
     assert mailbox.messages == []
-    assert lead.status == "needs_human" and lead.status_reason.startswith("Unverified")
+    assert lead.status == "needs_human" and lead.status_reason.startswith("Caught")
     bad = [c for c in claims if c.verified is False]
     assert len(bad) == 1 and bad[0].kind == "email_sent"
 

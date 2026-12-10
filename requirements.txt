@@ -7,3 +7,5 @@ psycopg[binary]==3.2.3
 mcp==1.9.4
 tzdata==2026.6
 pytest==8.3.4
+google-auth==2.38.0
+requests==2.32.3
