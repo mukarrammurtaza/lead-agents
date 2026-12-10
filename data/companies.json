@@ -1,0 +1,371 @@
+[
+ {
+  "name": "Harbourline Freight",
+  "domain": "harbourline.example",
+  "industry": "logistics",
+  "employees": 320,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Freight forwarding and bonded warehousing for UK importers."
+ },
+ {
+  "name": "Copperleaf Home",
+  "domain": "copperleafhome.example",
+  "industry": "ecommerce",
+  "employees": 140,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Online homeware retailer shipping across the UK."
+ },
+ {
+  "name": "Vantage Bookkeeping Partners",
+  "domain": "vantagebp.example",
+  "industry": "professional_services",
+  "employees": 85,
+  "country": "Ireland",
+  "region": "EU",
+  "description": "Bookkeeping and payroll for small and mid-size Irish businesses."
+ },
+ {
+  "name": "Meridian Dental Group",
+  "domain": "meridiandental.example",
+  "industry": "healthcare",
+  "employees": 260,
+  "country": "United States",
+  "region": "North America",
+  "description": "Group of 14 dental clinics in Ohio and Indiana."
+ },
+ {
+  "name": "Northgate Parcel",
+  "domain": "northgateparcel.example",
+  "industry": "logistics",
+  "employees": 900,
+  "country": "Canada",
+  "region": "North America",
+  "description": "Regional parcel delivery network in Ontario and Quebec."
+ },
+ {
+  "name": "Bluefin Outdoor Co",
+  "domain": "bluefinoutdoor.example",
+  "industry": "ecommerce",
+  "employees": 60,
+  "country": "United States",
+  "region": "North America",
+  "description": "Direct-to-consumer camping and fishing gear."
+ },
+ {
+  "name": "Oakridge Legal LLP",
+  "domain": "oakridgelegal.example",
+  "industry": "professional_services",
+  "employees": 120,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Commercial and property law firm with three offices."
+ },
+ {
+  "name": "Pinecrest Physio",
+  "domain": "pinecrestphysio.example",
+  "industry": "healthcare",
+  "employees": 75,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Nine physiotherapy clinics in the north of England."
+ },
+ {
+  "name": "Rhine Valley Logistik GmbH",
+  "domain": "rhinevalley-logistik.example",
+  "industry": "logistics",
+  "employees": 450,
+  "country": "Germany",
+  "region": "EU",
+  "description": "Road haulage and contract logistics along the Rhine corridor."
+ },
+ {
+  "name": "Saltmarsh Skincare",
+  "domain": "saltmarsh.example",
+  "industry": "ecommerce",
+  "employees": 55,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Natural skincare brand selling online and to wholesale stockists."
+ },
+ {
+  "name": "Kestrel Accounting",
+  "domain": "kestrelaccounting.example",
+  "industry": "professional_services",
+  "employees": 200,
+  "country": "United States",
+  "region": "North America",
+  "description": "Accounting and tax advisory firm for mid-market companies."
+ },
+ {
+  "name": "Larkspur Veterinary",
+  "domain": "larkspurvets.example",
+  "industry": "healthcare",
+  "employees": 180,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Group of 11 veterinary practices."
+ },
+ {
+  "name": "Ironbridge Fabrication",
+  "domain": "ironbridgefab.example",
+  "industry": "manufacturing",
+  "employees": 210,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Steel fabrication for construction and agriculture."
+ },
+ {
+  "name": "Cobalt Realty Group",
+  "domain": "cobaltrealty.example",
+  "industry": "real_estate",
+  "employees": 95,
+  "country": "United States",
+  "region": "North America",
+  "description": "Residential brokerage with offices in Texas."
+ },
+ {
+  "name": "Westfield Academy Trust",
+  "domain": "westfieldtrust.example",
+  "industry": "education",
+  "employees": 600,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Multi-academy trust running seven schools."
+ },
+ {
+  "name": "Tallis Print Works",
+  "domain": "tallisprint.example",
+  "industry": "manufacturing",
+  "employees": 35,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Commercial printing and packaging."
+ },
+ {
+  "name": "Brightwater Clinics",
+  "domain": "brightwaterclinics.example",
+  "industry": "healthcare",
+  "employees": 30,
+  "country": "Netherlands",
+  "region": "EU",
+  "description": "Private physiotherapy and sports medicine clinics."
+ },
+ {
+  "name": "Quayside Couriers",
+  "domain": "quaysidecouriers.example",
+  "industry": "logistics",
+  "employees": 12,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Same-day courier service in Bristol."
+ },
+ {
+  "name": "Marlow & Finch Consulting",
+  "domain": "marlowfinch.example",
+  "industry": "professional_services",
+  "employees": 8,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Boutique strategy consultancy."
+ },
+ {
+  "name": "Sunbird Hotels",
+  "domain": "sunbirdhotels.example",
+  "industry": "hospitality",
+  "employees": 400,
+  "country": "Spain",
+  "region": "EU",
+  "description": "Chain of eleven coastal hotels."
+ },
+ {
+  "name": "Granite Civic Council",
+  "domain": "granitecouncil.example",
+  "industry": "government",
+  "employees": 1500,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Local authority."
+ },
+ {
+  "name": "Lotus Trading Co",
+  "domain": "lotustrading.example",
+  "industry": "ecommerce",
+  "employees": 150,
+  "country": "Singapore",
+  "region": "APAC",
+  "description": "Online retailer of home appliances across South-East Asia."
+ },
+ {
+  "name": "Andes Freight SA",
+  "domain": "andesfreight.example",
+  "industry": "logistics",
+  "employees": 300,
+  "country": "Chile",
+  "region": "LATAM",
+  "description": "Freight forwarding between South America and Asia."
+ },
+ {
+  "name": "Peregrine Health Partners",
+  "domain": "peregrinehealth.example",
+  "industry": "healthcare",
+  "employees": 2400,
+  "country": "United States",
+  "region": "North America",
+  "description": "Network of outpatient clinics and urgent care centres."
+ },
+ {
+  "name": "Thornbury Bakeries",
+  "domain": "thornburybakeries.example",
+  "industry": "food_and_beverage",
+  "employees": 70,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Craft bakery with twelve shops."
+ },
+ {
+  "name": "Juniper Software Studio",
+  "domain": "junipersoftware.example",
+  "industry": "software",
+  "employees": 40,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Outbound lead generation and software agency."
+ },
+ {
+  "name": "Atlas Wholesale",
+  "domain": "atlaswholesale.example",
+  "industry": "ecommerce",
+  "employees": 6000,
+  "country": "United States",
+  "region": "North America",
+  "description": "B2B online wholesaler of office and janitorial supplies."
+ },
+ {
+  "name": "Fernhill Property Management",
+  "domain": "fernhillproperty.example",
+  "industry": "real_estate",
+  "employees": 45,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Residential lettings and property management."
+ },
+ {
+  "name": "Coastal Labs",
+  "domain": "coastallabs.example",
+  "industry": "healthcare",
+  "employees": 520,
+  "country": "Portugal",
+  "region": "EU",
+  "description": "Diagnostic laboratory network."
+ },
+ {
+  "name": "Hollis & Grey Solicitors",
+  "domain": "hollisgrey.example",
+  "industry": "professional_services",
+  "employees": 65,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Private client and family law firm."
+ },
+ {
+  "name": "Redwing Supply Chain",
+  "domain": "redwingsupply.example",
+  "industry": "logistics",
+  "employees": 150,
+  "country": "United States",
+  "region": "North America",
+  "description": "Third-party logistics for consumer brands."
+ },
+ {
+  "name": "Silverline Opticians",
+  "domain": "silverlineoptic.example",
+  "industry": "healthcare",
+  "employees": 110,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Independent opticians with 15 branches."
+ },
+ {
+  "name": "Nimbus Gear",
+  "domain": "nimbusgear.example",
+  "industry": "ecommerce",
+  "employees": 25,
+  "country": "Canada",
+  "region": "North America",
+  "description": "Online store for cycling accessories."
+ },
+ {
+  "name": "Ember Restaurants Group",
+  "domain": "emberrestaurants.example",
+  "industry": "hospitality",
+  "employees": 800,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Group of 30 casual dining restaurants."
+ },
+ {
+  "name": "Stratus Tutoring",
+  "domain": "stratustutoring.example",
+  "industry": "education",
+  "employees": 15,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Private maths and science tutoring."
+ },
+ {
+  "name": "Orchard Lane Accountants",
+  "domain": "orchardlane.example",
+  "industry": "professional_services",
+  "employees": 140,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Accountancy practice for owner-managed businesses."
+ },
+ {
+  "name": "Polar Cold Chain",
+  "domain": "polarcoldchain.example",
+  "industry": "logistics",
+  "employees": 700,
+  "country": "Netherlands",
+  "region": "EU",
+  "description": "Temperature-controlled warehousing and transport."
+ },
+ {
+  "name": "Gilded Frame Gallery",
+  "domain": "gildedframe.example",
+  "industry": "retail",
+  "employees": 6,
+  "country": "United Kingdom",
+  "region": "UK",
+  "description": "Picture framing shop and gallery."
+ },
+ {
+  "name": "Summit Ortho Clinics",
+  "domain": "summitortho.example",
+  "industry": "healthcare",
+  "employees": 90,
+  "country": "United States",
+  "region": "North America",
+  "description": "Orthopaedic clinics in Colorado."
+ },
+ {
+  "name": "Kingfisher Marine Parts",
+  "domain": "kingfishermarine.example",
+  "industry": "manufacturing",
+  "employees": 600,
+  "country": "United States",
+  "region": "North America",
+  "description": "Manufacturer of marine engine parts."
+ },
+ {
+  "name": "Velvet Box Cosmetics",
+  "domain": "velvetbox.example",
+  "industry": "ecommerce",
+  "employees": 300,
+  "country": "France",
+  "region": "EU",
+  "description": "Online cosmetics subscription boxes."
+ }
+]

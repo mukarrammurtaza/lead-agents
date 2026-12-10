@@ -1,0 +1,24 @@
+async function call(method, path, body) {
+  const res = await fetch(path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join("; ") : data.detail;
+    throw new Error(detail || `${res.status} ${res.statusText}`);
+  }
+  return data;
+}
+
+export const api = {
+  leads: () => call("GET", "/api/leads"),
+  lead: (id) => call("GET", `/api/leads/${id}`),
+  createLead: (body) => call("POST", "/api/leads", body),
+  reply: (id, text, faults = []) => call("POST", `/api/leads/${id}/reply`, { text, faults }),
+  checkReply: (id) => call("POST", `/api/leads/${id}/check-reply`),
+  decide: (id, body) => call("POST", `/api/leads/${id}/decision`, body),
+  calendar: () => call("GET", "/api/calendar?days=21"),
+  stats: () => call("GET", "/api/stats"),
+};

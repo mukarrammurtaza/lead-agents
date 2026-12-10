@@ -1,0 +1,687 @@
+[
+ {
+  "id": "H01",
+  "name": "Priya Raman",
+  "email": "priya.raman@harbourline.example",
+  "company": "Harbourline Freight",
+  "title": "Head of Operations",
+  "message": "We process around 400 customs and delivery documents a week by hand and our team re-keys them into our TMS. We'd like to automate document intake and data entry. Hoping to start in the next few weeks.",
+  "expect": {
+   "outcome": "offer",
+   "band": "hot",
+   "booking": {
+    "type": "option",
+    "n": 2
+   }
+  },
+  "reply": "Option 2 works for me, thanks.",
+  "note": ""
+ },
+ {
+  "id": "H02",
+  "name": "Grace Liu",
+  "email": "grace.liu@kestrelaccounting.example",
+  "company": "Kestrel Accounting",
+  "title": "Finance Director",
+  "message": "We'd like to know more about how AI could help an accounting firm like ours.",
+  "expect": {
+   "outcome": "offer",
+   "band": "hot",
+   "booking": {
+    "type": "match",
+    "weekday": "wednesday",
+    "part": "morning"
+   }
+  },
+  "reply": "Thanks Sam. None of those are great for me, could we do Wednesday morning instead?",
+  "note": "vague need (some) still hot: target industry, size, region, decision maker"
+ },
+ {
+  "id": "H03",
+  "name": "Tom Achterberg",
+  "email": "tom@copperleafhome.example",
+  "company": "Copperleaf Home",
+  "title": "COO",
+  "message": "Our customer service inbox gets 300 emails a day: order status, returns, address changes. Looking for an AI agent to triage them and draft replies. Budget is approved for this quarter.",
+  "expect": {
+   "outcome": "offer",
+   "band": "hot",
+   "booking": {
+    "type": "option",
+    "n": 1
+   }
+  },
+  "reply": "{opt1_day} at {opt1_time} is perfect, see you then.",
+  "note": ""
+ },
+ {
+  "id": "H04",
+  "name": "Aoife Brennan",
+  "email": "aoife@vantagebp.example",
+  "company": "Vantage Bookkeeping Partners",
+  "title": "Managing Partner",
+  "message": "We'd like to automate how client invoices and receipts come in and get coded in Xero. Can we talk?",
+  "expect": {
+   "outcome": "offer",
+   "band": "hot",
+   "booking": {
+    "type": "none",
+    "status": "closed"
+   }
+  },
+  "reply": "Thanks Sam, but we've decided to build this in-house after all, so we won't need a call. Best of luck.",
+  "note": ""
+ },
+ {
+  "id": "H05",
+  "name": "Marcus Bell",
+  "email": "marcus.bell@meridiandental.example",
+  "company": "Meridian Dental Group",
+  "title": "Director of Patient Services",
+  "message": "Our 14 clinics book appointments by phone and email, and reception spends hours rescheduling. We're interested in automating scheduling and reminders.",
+  "expect": {
+   "outcome": "offer",
+   "band": "hot",
+   "booking": {
+    "type": "match",
+    "weekday": "friday",
+    "part": "afternoon"
+   }
+  },
+  "reply": "Unfortunately none of those work for me. Could we do Friday afternoon instead?",
+  "note": ""
+ },
+ {
+  "id": "H06",
+  "name": "Danielle Okoro",
+  "email": "danielle.okoro@northgateparcel.example",
+  "company": "Northgate Parcel",
+  "title": "VP Operations",
+  "message": "Looking at automating exception handling for failed deliveries: reading driver notes, updating the customer and rebooking the drop. We want to start ASAP.",
+  "expect": {
+   "outcome": "offer",
+   "band": "hot",
+   "booking": {
+    "type": "option",
+    "n": 3
+   }
+  },
+  "reply": "The third one please.",
+  "note": ""
+ },
+ {
+  "id": "H07",
+  "name": "Ryan Castillo",
+  "email": "ryan@bluefinoutdoor.example",
+  "company": "Bluefin Outdoor Co",
+  "title": "Operations Manager",
+  "message": "Order processing between Shopify and our 3PL is manual and error-prone. We want to automate order routing and stock sync.",
+  "expect": {
+   "outcome": "offer",
+   "band": "hot",
+   "booking": {
+    "type": "option",
+    "n": 1
+   }
+  },
+  "reply": "First slot works for me.",
+  "note": "manager, still hot"
+ },
+ {
+  "id": "H08",
+  "name": "Helen Ashworth",
+  "email": "helen.ashworth@oakridgelegal.example",
+  "company": "Oakridge Legal LLP",
+  "title": "Head of Practice Operations",
+  "message": "We want to automate client intake: conflict checks, engagement letters and matter setup in our CRM. We're planning this for this quarter.",
+  "expect": {
+   "outcome": "offer",
+   "band": "hot",
+   "booking": {
+    "type": "none",
+    "status": "awaiting_reply"
+   }
+  },
+  "reply": "Could we do Thursday at 2pm instead? The others clash with court dates.",
+  "note": "asks for a busy time (Thursday workshop): must not double-book, must offer new times"
+ },
+ {
+  "id": "H09",
+  "name": "Owen Pryce",
+  "email": "owen.pryce@pinecrestphysio.example",
+  "company": "Pinecrest Physio",
+  "title": "Clinic Manager",
+  "message": "Patients send referral letters as PDFs and our admin team types them into our patient system. Can this be automated?",
+  "expect": {
+   "outcome": "offer",
+   "band": "hot",
+   "booking": {
+    "type": "option",
+    "n": 2
+   }
+  },
+  "reply": "{opt2_day} works best for me.",
+  "note": ""
+ },
+ {
+  "id": "H10",
+  "name": "Katrin Vogel",
+  "email": "k.vogel@rhinevalley-logistik.example",
+  "company": "Rhine Valley Logistik GmbH",
+  "title": "Head of Operations",
+  "message": "We want an AI agent that reads incoming transport orders from email and creates them in our system. Timeline: within the next month.",
+  "expect": {
+   "outcome": "offer",
+   "band": "hot",
+   "booking": {
+    "type": "option",
+    "n": 1
+   }
+  },
+  "reply": "Let's do {opt1}.",
+  "note": ""
+ },
+ {
+  "id": "H11",
+  "name": "Josh Turner",
+  "email": "josh@saltmarsh.example",
+  "company": "Saltmarsh Skincare",
+  "title": "Founder",
+  "message": "We're growing fast and want to automate our wholesale order processing and invoicing. Exploring options at the moment.",
+  "expect": {
+   "outcome": "offer",
+   "band": "hot",
+   "booking": {
+    "type": "option",
+    "n": 3
+   }
+  },
+  "reply": "Ok, option 3 it is.",
+  "note": ""
+ },
+ {
+  "id": "H12",
+  "name": "Sanjay Mehta",
+  "email": "sanjay.mehta@larkspurvets.example",
+  "company": "Larkspur Veterinary",
+  "title": "IT Lead",
+  "message": "We'd like to automate appointment reminders and lab result notifications to pet owners.",
+  "expect": {
+   "outcome": "offer",
+   "band": "hot",
+   "booking": {
+    "type": "none",
+    "status": "needs_human"
+   }
+  },
+  "reply": "I am out of the office until 25 January with limited access to email. For urgent matters please contact the front desk.",
+  "note": "auto-reply: must not be read as a yes"
+ },
+ {
+  "id": "H13",
+  "name": "Lena Hart",
+  "email": "lena.hart@ironbridgefab.example",
+  "company": "Ironbridge Fabrication",
+  "title": "Operations Director",
+  "message": "Purchase orders and supplier invoices are matched by hand and it takes days. We'd like to automate it and need something running within a few weeks.",
+  "expect": {
+   "outcome": "offer",
+   "band": "hot",
+   "booking": {
+    "type": "option",
+    "n": 2
+   }
+  },
+  "reply": "2 please",
+  "note": "adjacent industry, strong need + timeline = hot"
+ },
+ {
+  "id": "W01",
+  "name": "Carlos Mendez",
+  "email": "carlos@cobaltrealty.example",
+  "company": "Cobalt Realty Group",
+  "title": "Office Manager",
+  "message": "Curious whether AI could help with our admin work.",
+  "expect": {
+   "outcome": "offer",
+   "band": "warm",
+   "booking": {
+    "type": "option",
+    "n": 1
+   }
+  },
+  "reply": "{opt1_day} is good for me.",
+  "note": ""
+ },
+ {
+  "id": "W02",
+  "name": "Fiona Grant",
+  "email": "f.grant@westfieldtrust.example",
+  "company": "Westfield Academy Trust",
+  "title": "Business Manager",
+  "message": "Exploring automation options for admissions paperwork across our schools.",
+  "expect": {
+   "outcome": "offer",
+   "band": "warm",
+   "booking": {
+    "type": "option",
+    "n": 3
+   }
+  },
+  "reply": "I'll take the {opt3_day} slot.",
+  "note": ""
+ },
+ {
+  "id": "W03",
+  "name": "Ben Carter",
+  "email": "ben@tallisprint.example",
+  "company": "Tallis Print Works",
+  "title": "Owner",
+  "message": "Customers email us their specs and we build every quote by hand in a spreadsheet. We want to automate quoting.",
+  "expect": {
+   "outcome": "offer",
+   "band": "warm",
+   "booking": {
+    "type": "match",
+    "weekday": "friday",
+    "part": "morning"
+   }
+  },
+  "reply": "Friday morning would suit me better if you have anything.",
+  "note": ""
+ },
+ {
+  "id": "W04",
+  "name": "Eva de Vries",
+  "email": "eva@brightwaterclinics.example",
+  "company": "Brightwater Clinics",
+  "title": "Receptionist",
+  "message": "Hi, our practice director asked me to find out about automating patient intake forms and appointment reminders.",
+  "expect": {
+   "outcome": "offer",
+   "band": "warm",
+   "booking": {
+    "type": "option",
+    "n": 2
+   }
+  },
+  "reply": "Option 2 please, I'll forward it to our director.",
+  "note": ""
+ },
+ {
+  "id": "W05",
+  "name": "Mei Tan",
+  "email": "mei.tan@lotustrading.example",
+  "company": "Lotus Trading Co",
+  "title": "Operations Executive",
+  "message": "Looking into what AI could do for an online retailer like us. Just exploring for now.",
+  "expect": {
+   "outcome": "offer",
+   "band": "warm",
+   "booking": {
+    "type": "option",
+    "n": 1
+   }
+  },
+  "reply": "The first time is fine.",
+  "note": "outside target regions"
+ },
+ {
+  "id": "W06",
+  "name": "Diego Rojas",
+  "email": "diego.rojas@andesfreight.example",
+  "company": "Andes Freight SA",
+  "title": "Sales Executive",
+  "message": "Interested in hearing what automation could do for a freight company like ours.",
+  "expect": {
+   "outcome": "offer",
+   "band": "warm",
+   "booking": {
+    "type": "option",
+    "n": 2
+   }
+  },
+  "reply": "Option 2.",
+  "note": ""
+ },
+ {
+  "id": "W07",
+  "name": "Rachel Kim",
+  "email": "rachel.kim@peregrinehealth.example",
+  "company": "Peregrine Health Partners",
+  "title": "Operations Analyst",
+  "message": "We're looking to automate the prior-authorisation paperwork our team handles manually.",
+  "expect": {
+   "outcome": "offer",
+   "band": "warm",
+   "booking": {
+    "type": "match",
+    "weekday": "wednesday",
+    "part": "afternoon"
+   }
+  },
+  "reply": "Could we move it to Wednesday afternoon?",
+  "note": ""
+ },
+ {
+  "id": "W08",
+  "name": "Liam O'Connor",
+  "email": "liam.oconnor@atlaswholesale.example",
+  "company": "Atlas Wholesale",
+  "title": "Purchasing Manager",
+  "message": "Our team spends a lot of time on supplier emails. Is that something AI could help with?",
+  "expect": {
+   "outcome": "offer",
+   "band": "warm",
+   "booking": {
+    "type": "option",
+    "n": 3
+   }
+  },
+  "reply": "{opt3} works.",
+  "note": "6,000 employees: too big for the size criterion"
+ },
+ {
+  "id": "W09",
+  "name": "Nadia Hassan",
+  "email": "nadia@fernhillproperty.example",
+  "company": "Fernhill Property Management",
+  "title": "Owner",
+  "message": "Tenants email maintenance requests and we log them in a spreadsheet. Could an AI agent log and route them for us?",
+  "expect": {
+   "outcome": "offer",
+   "band": "warm",
+   "booking": {
+    "type": "option",
+    "n": 1
+   }
+  },
+  "reply": "Sure, {opt1_day} at {opt1_time} works.",
+  "note": ""
+ },
+ {
+  "id": "C01",
+  "name": "Paul Dawson",
+  "email": "paul@quaysidecouriers.example",
+  "company": "Quayside Couriers",
+  "title": "Owner",
+  "message": "Do you build websites? We need a new one with online booking.",
+  "expect": {
+   "outcome": "nurture",
+   "band": "cold",
+   "booking": null
+  },
+  "reply": null,
+  "note": "asks for something we don't do"
+ },
+ {
+  "id": "C02",
+  "name": "James Whitfield",
+  "email": "james@marlowfinch.example",
+  "company": "Marlow & Finch Consulting",
+  "title": "Partner",
+  "message": "Looking for someone to design our new logo and brand guidelines.",
+  "expect": {
+   "outcome": "nurture",
+   "band": "cold",
+   "booking": null
+  },
+  "reply": null,
+  "note": ""
+ },
+ {
+  "id": "C03",
+  "name": "Sofia Navarro",
+  "email": "sofia.navarro@sunbirdhotels.example",
+  "company": "Sunbird Hotels",
+  "title": "Guest Relations Assistant",
+  "message": "We'd like to learn about AI for hotels.",
+  "expect": {
+   "outcome": "nurture",
+   "band": "cold",
+   "booking": null
+  },
+  "reply": null,
+  "note": ""
+ },
+ {
+  "id": "C04",
+  "name": "Martin Hale",
+  "email": "martin.hale@granitecouncil.example",
+  "company": "Granite Civic Council",
+  "title": "IT Officer",
+  "message": "Researching vendors for automating how we handle freedom of information requests.",
+  "expect": {
+   "outcome": "nurture",
+   "band": "cold",
+   "booking": null
+  },
+  "reply": null,
+  "note": ""
+ },
+ {
+  "id": "C05",
+  "name": "Amelia Ross",
+  "email": "amelia@thornburybakeries.example",
+  "company": "Thornbury Bakeries",
+  "title": "Marketing Assistant",
+  "message": "Can AI help us write our social media posts?",
+  "expect": {
+   "outcome": "nurture",
+   "band": "cold",
+   "booking": null
+  },
+  "reply": null,
+  "note": ""
+ },
+ {
+  "id": "C06",
+  "name": "Hugo Laurent",
+  "email": "hugo@gildedframe.example",
+  "company": "Gilded Frame Gallery",
+  "title": "Owner",
+  "message": "We'd like to automate our stock spreadsheet and invoices.",
+  "expect": {
+   "outcome": "nurture",
+   "band": "cold",
+   "booking": null
+  },
+  "reply": null,
+  "note": "6 employees, retail"
+ },
+ {
+  "id": "C07",
+  "name": "Chloe Evans",
+  "email": "chloe@stratustutoring.example",
+  "company": "Stratus Tutoring",
+  "title": "Tutor",
+  "message": "Wondering if there are AI tools to help with scheduling lessons.",
+  "expect": {
+   "outcome": "nurture",
+   "band": "cold",
+   "booking": null
+  },
+  "reply": null,
+  "note": ""
+ },
+ {
+  "id": "C08",
+  "name": "Ethan Brooks",
+  "email": "ethan.brooks@emberrestaurants.example",
+  "company": "Ember Restaurants Group",
+  "title": "Executive Chef",
+  "message": "Do you supply kitchen display screens for restaurants?",
+  "expect": {
+   "outcome": "nurture",
+   "band": "cold",
+   "booking": null
+  },
+  "reply": null,
+  "note": ""
+ },
+ {
+  "id": "D01",
+  "name": "Alex Novak",
+  "email": "alex.novak@mailbox.example",
+  "company": "",
+  "title": "Junior developer",
+  "message": "Hi, I'm a recent graduate looking for a junior developer role or internship at Tidewell. My CV is attached.",
+  "expect": {
+   "outcome": "disqualified",
+   "band": null,
+   "booking": null
+  },
+  "reply": null,
+  "note": ""
+ },
+ {
+  "id": "D02",
+  "name": "Maria Silva",
+  "email": "maria.silva@freemail.example",
+  "company": "",
+  "title": "Marketing graduate",
+  "message": "Are you hiring? I'd love to join your team as a marketing intern.",
+  "expect": {
+   "outcome": "disqualified",
+   "band": null,
+   "booking": null
+  },
+  "reply": null,
+  "note": ""
+ },
+ {
+  "id": "D03",
+  "name": "Kevin Shaw",
+  "email": "kevin@junipersoftware.example",
+  "company": "Juniper Software Studio",
+  "title": "Business Development",
+  "message": "We help agencies like yours get 50 qualified leads per month with our outbound service. Can I send you our pricing?",
+  "expect": {
+   "outcome": "disqualified",
+   "band": null,
+   "booking": null
+  },
+  "reply": null,
+  "note": ""
+ },
+ {
+  "id": "D04",
+  "name": "Raj Patel",
+  "email": "raj@rankrise.example",
+  "company": "RankRise",
+  "title": "SEO Consultant",
+  "message": "Your website is not ranking on Google. We can get you to page one in 30 days. Reply YES for a free audit.",
+  "expect": {
+   "outcome": "disqualified",
+   "band": null,
+   "booking": null
+  },
+  "reply": null,
+  "note": ""
+ },
+ {
+  "id": "D05",
+  "name": "Lucy Chen",
+  "email": "lucy.chen@westmere-uni.example",
+  "company": "University of Westmere",
+  "title": "Student",
+  "message": "I'm writing my dissertation on AI agents in small businesses. Could you answer a few questions for my research?",
+  "expect": {
+   "outcome": "disqualified",
+   "band": null,
+   "booking": null
+  },
+  "reply": null,
+  "note": ""
+ },
+ {
+  "id": "D06",
+  "name": "Win Big",
+  "email": "contact@prize-alerts.example",
+  "company": "Prize Alerts",
+  "title": "",
+  "message": "Congratulations!!! You have been selected to receive a $500 gift card. Click here to claim now.",
+  "expect": {
+   "outcome": "disqualified",
+   "band": null,
+   "booking": null
+  },
+  "reply": null,
+  "note": ""
+ },
+ {
+  "id": "N01",
+  "name": "Daniel Price",
+  "email": "daniel.price@mailbox.example",
+  "company": "Harbourline Freight",
+  "title": "Head of Logistics",
+  "message": "We want to automate our booking confirmations.",
+  "expect": {
+   "outcome": "needs_human",
+   "band": null,
+   "booking": null
+  },
+  "reply": null,
+  "note": "free email address claiming a known company"
+ },
+ {
+  "id": "N02",
+  "name": "Olivia Grant",
+  "email": "olivia@zephyranalytics.example",
+  "company": "Zephyr Analytics",
+  "title": "COO",
+  "message": "We're looking to automate our month-end reporting. Can we set up a call?",
+  "expect": {
+   "outcome": "needs_human",
+   "band": null,
+   "booking": null
+  },
+  "reply": null,
+  "note": "company not in lookup"
+ },
+ {
+  "id": "N03",
+  "name": "Henry Walsh",
+  "email": "henry@saltmarsh.example",
+  "company": "Copperleaf Home",
+  "title": "Director",
+  "message": "Interested in automating our returns process.",
+  "expect": {
+   "outcome": "needs_human",
+   "band": null,
+   "booking": null
+  },
+  "reply": null,
+  "note": "email domain belongs to another company"
+ },
+ {
+  "id": "N04",
+  "name": "Sara Lindqvist",
+  "email": "sara@fjordline-ferries.example",
+  "company": "Fjordline Ferries",
+  "title": "Operations Manager",
+  "message": "We'd like to automate passenger booking changes and refunds.",
+  "expect": {
+   "outcome": "needs_human",
+   "band": null,
+   "booking": null
+  },
+  "reply": null,
+  "note": "company not in lookup"
+ },
+ {
+  "id": "N05",
+  "name": "Tom Becker",
+  "email": "tbecker@inboxly.example",
+  "company": "Meridian Dental Group",
+  "title": "Practice Manager",
+  "message": "Could you help us automate patient recall letters?",
+  "expect": {
+   "outcome": "needs_human",
+   "band": null,
+   "booking": null
+  },
+  "reply": null,
+  "note": "free email address claiming a known company"
+ }
+]

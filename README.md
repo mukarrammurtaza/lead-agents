@@ -1,0 +1,205 @@
+# Lead Agents
+
+**Inbound lead → research and fit score → first reply → meeting booked, with every agent claim checked
+against the real system.**
+Runs on a local model (Ollama): no paid API, and no lead data leaves the machine. The model sits behind one
+interface, so Claude or OpenAI can be swapped in with three environment variables.
+
+Most agent demos stop at "the agent says it sent the email". This one doesn't believe it. After each agent
+acts, a separate checker looks in the real systems: is the message in the mailbox, is the meeting in the
+calendar at that time with that attendee, does the CRM show that stage? A claim that doesn't check out turns
+red and the lead goes to a person. Every step (model call, tool call, check, decision) is traced per lead.
+
+## Measured accuracy
+
+On 41 fictional inbound leads with an answer key (see [the test set](#the-test-set)), model `qwen2.5:7b` on a
+laptop, every lead taken from intake to booking:
+
+| Measure | Result |
+|---|---|
+| Right next step (offer a call / polite no-call reply / no reply / ask a human) | **40 / 41** (98%) |
+| Fit band correct (hot / warm / cold) | **29 / 30** (97%) |
+| Non-buyers (job seekers, vendors, students, spam) sent nothing | **6 / 6** |
+| Leads that need a person (unknown company, free email, mismatched domain) stopped before anything was sent | **5 / 5** |
+| Bookings correct (right slot, no double booking; declines and out-of-office replies not booked) | **22 / 22** |
+| Agent claims verified against the real system | **154 / 154** |
+| **Injected false "done" claims caught** (email never sent, CRM never updated, meeting never saved) | **4 / 4** |
+| Replies with an invented price, number, client or name (all 29 read by hand) | **0 / 29** |
+| Time per lead, intake to booked (median) | ~9 s |
+| Tokens per lead (median) | ~1,100 |
+
+The two numbers that matter most:
+
+- **Injected false claims caught, 4 / 4.** The eval re-runs four leads with an integration that *reports
+  success without doing the work* (the failure that makes people stop trusting agents). Each was caught by the
+  checker and the lead stopped for a person; none was shown as done.
+- **Leads needing a person stopped, 5 / 5.** When the company can't be confirmed, nothing is sent.
+
+The one miss: a lead asking for a logo design was read as a vendor pitch and got no reply; the answer key says
+it should get a polite "not something we do" reply. And the automatic fact check only catches what it can
+see: reading all 29 replies by hand found no invented facts, but two soft promises it can't catch, "streamline
+this process for you within a few weeks" (echoing the lead's own timeline) and "AI can significantly reduce
+the time spent on supplier emails".
+
+Reproduce it: `docker compose up -d`, then `docker compose run --rm api python -m eval.run_eval` (about
+6 minutes; writes every lead's result to `eval/results/latest.json`). With the model at temperature 0, repeat
+runs gave the same numbers.
+
+**How these numbers were reached, honestly.** The eval set was written before the agents were tuned, and the
+first full run scored 18 / 22 on bookings and 3 / 4 on injected faults. It exposed two general bugs, both
+fixed in code rather than by fitting prompts to cases: the model invented a weekday and time when a reply said
+only "2 please", and an out-of-office auto-reply was read as "not interested". The set was then used during
+development, so expect lower numbers on leads unlike these.
+
+## How it works
+
+```
+web form ─► orchestrator ─► research ──┬─ needs a person ──────────────► stop, ask (nothing sent)
+                │                      ├─ not a buyer ─────────────────► CRM only, no email
+                │                      ├─ cold ─► follow-up (no call) ─► nurture
+                │                      └─ warm/hot ─► follow-up (3 times) ─► awaiting reply
+lead replies ───┴─► booking ─┬─ picks / proposes a free time ─► book + invite ─► booked
+  (via Mailpit)              ├─ proposes a busy time ─► offer new times
+                             ├─ declines ─► close
+                             └─ auto-reply / unclear ─► stop, ask
+after every agent: verifier ─► Mailpit / calendar / CRM ─► any claim unconfirmed ─► stop, ask
+```
+
+The rule throughout: **the model reads, code decides.**
+
+**Research agent.** Company facts come from a lookup tool (a fictional directory standing in for an
+enrichment API), never from the model's memory. The model reads only the message: is this a buyer, what do
+they need, how soon. Code turns that into points against the written ideal customer profile
+([data/icp.md](data/icp.md)): industry, size, region, role, need, timeline. Each lead's dashboard page shows the
+point breakdown. Code also decides when to stop: company not found, a free email address claiming a known
+company, or an email domain that belongs to a different company.
+
+**Follow-up agent.** The model writes one paragraph. Code writes the greeting, the meeting times, the
+signature and the subject, so a lead never sees a time or a name the model made up. Before sending, a fact
+check rejects any number, price, capitalised name or claim ("case study", "%", "guarantee") that isn't in the
+facts the model was given. One redraft with the problems listed; if it fails again, nothing is sent and a
+person gets the draft.
+
+**Booking agent.** The model interprets the reply (accept option 2, propose Friday afternoon, decline). Then
+code checks that interpretation against the words of the reply: a weekday, time or part of day counts only if
+the reply says it. ("2 please" came back from the model as "option 2, Wednesday 13:30", which would have
+booked the wrong slot.) Auto-replies are caught by code, not left to the prompt. Code picks the slot, refuses a
+taken one, books it, and sends the confirmation with a calendar invite.
+
+**Checked results.** After each agent, [app/verify.py](app/verify.py) checks each claim in a fresh database
+session or through Mailpit's API: `email_sent` (message with that Message-ID, to that address, with the invite
+when one was promised), `meeting_booked` (event exists at that time, with that attendee, overlapping nothing),
+`crm_updated` (contact has that stage and score).
+
+**Run trace.** Every step is written as it happens, so a crash still leaves the trace up to the crash: the
+agent, the kind of step (model / tool / check / decision), input, output, time and tokens.
+
+## The dashboard
+
+`http://localhost:8010`. Lead list with fit band, status and verified-claim count; per lead: their message,
+checked results (green / red with the evidence), the fit breakdown, CRM stage and notes, the email thread from
+Mailpit, and the run trace (click any step for its full input and output, including prompts).
+
+To see the checker work, tick "simulate an email integration that says sent but sends nothing" on the new-lead
+form, or "a calendar that says booked but saves nothing" on the reply box.
+
+When the orchestrator stops, the lead shows the reason and buttons for a person's decision (treat as
+hot / warm / cold, or disqualify); the lead then continues from there.
+
+## MCP server
+
+The same tools the agents use (company lookup, CRM, calendar, email) are exposed over MCP: 11 tools, real
+reads and writes against the same Postgres and Mailpit, so a meeting booked from Claude Desktop appears in the
+dashboard's calendar.
+
+- HTTP (started by `docker compose up`): `http://localhost:8011/mcp`
+- stdio, for Claude Desktop's `claude_desktop_config.json` (stack must be running):
+
+```json
+{
+  "mcpServers": {
+    "lead-agents": {
+      "command": "docker",
+      "args": ["compose", "-f", "/absolute/path/to/lead-agents/docker-compose.yml",
+               "run", "--rm", "-T", "--no-deps", "mcp", "python", "-m", "app.mcp_server"]
+    }
+  }
+}
+```
+
+Both transports were tested with the MCP Python client.
+
+## The test set
+
+[eval/leads.json](eval/leads.json): 41 fictional leads and companies (all `.example` domains), each with the
+expected outcome, fit band and, for leads offered a call, a reply and the expected booking. The traps are what
+break real lead handling:
+
+- a perfect-fit company asking for something we don't do (a website, a logo): must not be offered a call
+- a vague "curious about AI" from a decision maker vs. a specific need from someone junior
+- job seekers, vendor pitches, a student survey and a gift-card scam, some from companies in the directory
+- a free email address claiming a known company; a work email from one company claiming another
+- replies: "2 please", "the third one", "Friday morning would suit me better", a busy time (Thursday 2pm,
+  during a workshop), a polite decline, an out-of-office auto-reply
+
+Scoring is checked against the written profile, not against the code's own output: a booking expected as
+"Friday afternoon" passes if the event is on Friday after 12:00, whatever slot code picked.
+
+## Run it
+
+Needs Docker and [Ollama](https://ollama.com).
+
+```bash
+ollama pull qwen2.5:7b      # 4.7 GB
+docker compose up --build   # first build ~2 min
+```
+
+- Dashboard: http://localhost:8010 (API docs at `/docs`)
+- Mailpit, where every email lands: http://localhost:8026
+- MCP: http://localhost:8011/mcp
+
+Ports are set in `.env` (see `.env.example`). Tests need no services, model or network (under a second):
+
+```bash
+python -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m pytest -q
+```
+
+### Swap the model
+
+All model calls go through [app/llm.py](app/llm.py) (`llm.json(system, user) -> dict`). Set in `.env`:
+
+| | `LLM_PROVIDER` | `LLM_BASE_URL` | `LLM_MODEL` | `LLM_API_KEY` |
+|---|---|---|---|---|
+| Ollama (default) | `openai` | `http://host.docker.internal:11434/v1` | `qwen2.5:7b` | |
+| OpenAI | `openai` | `https://api.openai.com/v1` | e.g. `gpt-4o-mini` | your key |
+| Claude | `anthropic` | | e.g. `claude-sonnet-5-5` | your key |
+
+Any OpenAI-compatible server (vLLM, LM Studio, Together, …) works with `openai`. The eval numbers above are for
+`qwen2.5:7b` only; re-run the eval after switching.
+
+## API
+
+| Method | Path | |
+|---|---|---|
+| `POST` | `/api/leads` | New lead `{name, email, company, title, message}`; runs research → follow-up in the background |
+| `GET` | `/api/leads` | All leads with status, fit and verified-claim counts |
+| `GET` | `/api/leads/{id}` | Everything about a lead: claims, runs with every trace step, CRM, emails, meetings |
+| `POST` | `/api/leads/{id}/reply` | Demo: the lead replies `{text}` (sent through Mailpit); runs the booking agent |
+| `POST` | `/api/leads/{id}/check-reply` | Run the booking agent on the newest real reply in the inbox |
+| `POST` | `/api/leads/{id}/decision` | A person's answer when the orchestrator stopped: `{outcome: "scored", band}` or `{outcome: "disqualified"}` |
+| `GET` | `/api/calendar` | The sales calendar |
+| `GET` | `/api/stats` | Counts by status, claims verified / failed, tokens |
+
+## Not done yet
+
+- **Slot holds.** Times offered to one lead aren't held, so two leads can pick the same slot; the second is
+  told it's gone and offered new times (tested), but a hold would avoid the back-and-forth.
+- **Email intake.** Leads arrive through the form/API; reading them from a mailbox isn't wired up yet.
+- Planned next: a prep agent (one-page brief before each call), chasing no-shows, replaying a failed run from
+  the failed step, a cost column (local vs. Claude / OpenAI list prices), an "approve before sending" switch,
+  and an audit mode that imports another system's run logs and flags unverified claims.
+
+## Licence
+
+MIT. All companies, people and data are fictional.
