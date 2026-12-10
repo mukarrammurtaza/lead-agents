@@ -265,6 +265,8 @@ class Tools:
 
     def calendar_list(self, days: int = 14) -> list[dict]:
         start = config.now()
+        if config.CALENDAR_BACKEND == "google":  # the dashboard shows the real calendar, your own events included
+            return sorted(real_backends.gcal_list(start, start + timedelta(days=days)), key=lambda e: e["start"])
         with SessionLocal() as s:
             rows = self._events_between(s, start, start + timedelta(days=days))
             return [event_dict(e) for e in sorted(rows, key=lambda e: as_utc(e.start))]

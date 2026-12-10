@@ -9,3 +9,7 @@ eval/results/
 
 # Real data: never committed
 private/
+
+# Real-mode credentials (Google service-account key): never committed
+secrets/*
+!secrets/README.md

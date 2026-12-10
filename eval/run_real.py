@@ -64,6 +64,8 @@ def main():
         print(f"\n{len(unconfirmed)} labels not confirmed yet: no accuracy reported. "
               "Set \"confirmed\": true in private/real_labels.json once you agree with each one.")
         return
+    who = sorted({labels[r["id"]].get("labeled_by", "unknown") for r in rows})
+    print(f"\nLabels confirmed by: {', '.join(who)}")
     n = len(rows)
     outcome_ok = sum(r["want"][0] == r["got"][0] for r in rows)
     scored = [r for r in rows if r["want"][0] == "scored" and r["got"][0] == "scored"]

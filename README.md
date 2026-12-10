@@ -149,9 +149,10 @@ The demo and the numbers above are fictional. The same code also runs against re
   kept outside git, and refuses to print accuracy until every label has been confirmed by a person, so the
   numbers can't be graded against the system's own guesses.
 
-Status: wired up and unit-tested; the Gmail and Google Calendar path has not yet been run against real
-accounts, and real-post results will be published separately from the fictional numbers once labels are
-confirmed.
+Setup is credentials only: [docs/REAL_MODE.md](docs/REAL_MODE.md), then
+`docker compose run --rm api python -m tools.check_real` checks each one and prints the fix for any that
+fail. The real-mode flow is tested end to end with Google's servers faked at the network edge
+([tests/test_real_mode.py](tests/test_real_mode.py)); a round trip on real accounts hasn't been run yet.
 
 ## MCP server
 

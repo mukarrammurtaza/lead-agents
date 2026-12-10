@@ -63,9 +63,29 @@ def _summary(raw: bytes, uid: str) -> dict:
             "attachments": sum(1 for p in msg.walk() if p.get_filename())}
 
 
+_folders: dict[str, str] = {}
+
+
+def special_folder(m, flag: str) -> str:
+    """Gmail's folder names depend on the account's language and region ("[Gmail]/Sent Mail",
+    "[Google Mail]/Sent Mail", "[Gmail]/Gesendet", ...), so find them by their IMAP special-use flag."""
+    if flag not in _folders:
+        _, rows = m.list()
+        for row in rows:
+            line = row.decode()
+            if flag in line:
+                _folders[flag] = line.rsplit(' "/" ', 1)[-1].strip().strip('"')
+                break
+        else:
+            raise RuntimeError(f"No Gmail folder flagged {flag}: is IMAP enabled for 'All Mail' in Gmail settings?")
+    return _folders[flag]
+
+
 def _search(folder: str, criteria: str, newest_only: bool = False) -> list[dict]:
     m = _imap()
     try:
+        if folder.startswith("\\"):
+            folder = special_folder(m, folder)
         m.select(f'"{folder}"', readonly=True)
         _, data = m.uid("search", None, criteria)
         uids = data[0].split()
@@ -83,7 +103,7 @@ def _search(folder: str, criteria: str, newest_only: bool = False) -> list[dict]
 def gmail_find(message_id: str) -> dict | None:
     """Ground truth for 'email sent': the message is in Gmail's Sent Mail with that Message-ID."""
     mid = message_id.strip()
-    hits = _search("[Gmail]/Sent Mail", f'(HEADER Message-ID "{mid}")')
+    hits = _search("\\Sent", f'(HEADER Message-ID "{mid}")')
     return hits[0] if hits else None
 
 
@@ -93,7 +113,7 @@ def gmail_latest_from(sender: str) -> dict | None:
 
 
 def gmail_thread(address: str) -> list[dict]:
-    got = _search("[Gmail]/All Mail", f'(OR FROM "{address}" TO "{address}")')
+    got = _search("\\All", f'(OR FROM "{address}" TO "{address}")')
     return sorted(got, key=lambda m: email.utils.parsedate_to_datetime(m["date"]) if m["date"] else datetime.min)
 
 
@@ -120,7 +140,7 @@ def _cal(method: str, path: str, **kw) -> dict:
     if r.status_code == 404:
         return {}
     r.raise_for_status()
-    return r.json()
+    return r.json() if r.content else {}  # DELETE answers 204 with no body
 
 
 def _cal_id() -> str:

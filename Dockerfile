@@ -16,6 +16,7 @@ COPY app/ app/
 COPY data/ data/
 COPY eval/ eval/
 COPY tests/ tests/
+COPY tools/ tools/
 COPY --from=web /web/dist web/dist
 EXPOSE 8000 8001
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
