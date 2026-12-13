@@ -1,14 +1,24 @@
 # Lead Agents
 
-**Inbound lead → research and fit score → first reply → meeting booked, with every agent claim checked
-against the real system.**
-Runs on a local model (Ollama): no paid API, and no lead data leaves the machine. The model sits behind one
-interface, so Claude or OpenAI can be swapped in with three environment variables.
+**Every enquiry answered in seconds, followed up if they go quiet, and booked into your calendar. Nothing
+counts as done until it's been checked.**
 
-Most agent demos stop at "the agent says it sent the email". This one doesn't believe it. After each agent
-acts, a separate checker looks in the real systems: is the message in the mailbox, is the meeting in the
-calendar at that time with that attendee, does the CRM show that stage? A claim that doesn't check out turns
-red and the lead goes to a person. Every step (model call, tool call, check, decision) is traced per lead.
+For a business that gets enquiries through its website: when someone fills in the form, the agents look up
+who they are, reply in about 6 seconds with three times you're free, follow up twice if they don't answer, and
+book the call into your calendar when they pick a time. Job seekers, sales pitches and spam get no reply.
+Anything unclear (an unknown company, an out-of-office reply) is handed to you instead of guessed at.
+
+What makes it safe to leave running: after every step, a separate checker looks in the real mailbox, calendar
+and CRM. If the system says an email went out or a meeting was booked and it didn't happen, that's caught and
+the lead stops for a person. In testing it caught 4 out of 4 of these.
+
+It runs on a free AI model on your own computer, so enquiries never leave your machine, or on OpenAI or
+Claude if you prefer.
+
+**For developers:** most agent demos stop at "the agent says it sent the email". This one checks: is the
+message in the mailbox, is the meeting in the calendar at that time with that attendee, does the CRM show that
+stage? Every step (model call, tool call, check, decision) is traced per lead. The model sits behind one
+interface, so Ollama, OpenAI or Claude is three environment variables.
 
 ![Lead page: the follow-up agent reported "email sent", the checker found no such email, and the lead stopped for a person](portfolio-upload/2-caught-false-claim.png)
 
@@ -29,6 +39,9 @@ laptop, every lead taken from intake to booking:
 | Replies with an invented price, number, client or name (all 29 read by hand) | **0 / 29** |
 | Time per lead, intake to booked (median) | ~9 s |
 | Tokens per lead (median) | ~1,100 |
+
+On the 18 demo leads behind the screenshots: median **6.3 s** from enquiry to first reply; 3 quiet leads followed
+up (4 follow-ups), 1 of them booked after a follow-up, 1 closed as no response.
 
 The two numbers that matter most:
 
