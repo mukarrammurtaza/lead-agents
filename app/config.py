@@ -1,6 +1,6 @@
 """All settings come from environment variables, so Docker, tests and the eval can each set their own."""
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -36,12 +36,13 @@ MEETING_MINUTES = 30
 
 
 def now() -> datetime:
-    """Current time. CLOCK_NOW pins it (the eval and tests need the same calendar every run)."""
+    """Current time. CLOCK_NOW pins it (the eval and tests need the same calendar every run); CLOCK_OFFSET
+    (seconds) shifts the real clock, so demo data can have a history while time still passes."""
     fixed = os.getenv("CLOCK_NOW")
     if fixed:
         dt = datetime.fromisoformat(fixed)
         return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
-    return datetime.now(timezone.utc)
+    return datetime.now(timezone.utc) + timedelta(seconds=float(os.getenv("CLOCK_OFFSET") or 0))
 
 
 def as_utc(dt: datetime) -> datetime:

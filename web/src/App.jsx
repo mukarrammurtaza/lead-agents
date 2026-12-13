@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { api } from "./api.js";
-import { Avatar, Dot, Fit, Icon, Proof, STAGES, STATUS_LABEL, StatusBadge, usePolling, useTheme } from "./ui.jsx";
+import { Avatar, Dot, Fit, Icon, Proof, STAGES, STATUS_LABEL, StatusBadge, seconds, shortDay, usePolling, useTheme } from "./ui.jsx";
 import LeadDetail from "./LeadDetail.jsx";
 import NewLead from "./NewLead.jsx";
 
@@ -18,10 +18,12 @@ function useHashRoute() {
 
 function Kpis({ leads }) {
   const count = (s) => leads.filter((l) => l.status === s).length;
-  const offered = leads.filter((l) => ["awaiting_reply", "booked", "closed"].includes(l.status)).length;
+  const offered = leads.filter((l) => ["awaiting_reply", "booked", "closed", "no_response"].includes(l.status)).length;
   const verified = leads.reduce((a, l) => a + l.claims_verified, 0);
   const caught = leads.reduce((a, l) => a + l.claims_failed, 0);
   const human = count("needs_human");
+  const [stats] = usePolling(api.stats, [], 5000);
+  const s = stats || {};
   return (
     <div className="kpis">
       <div className="card kpi">
@@ -30,9 +32,14 @@ function Kpis({ leads }) {
         <div className="hint">{count("disqualified")} non-buyers filtered out, nothing sent</div>
       </div>
       <div className="card kpi ok">
+        <div className="label">First reply <span className="kpi-icon"><Icon name="clock" size={14} /></span></div>
+        <div className="value">{seconds(s.median_first_reply_s)}</div>
+        <div className="hint">Median, enquiry to first email · {s.followed_up || 0} quiet leads followed up</div>
+      </div>
+      <div className="card kpi ok">
         <div className="label">Meetings booked <span className="kpi-icon"><Icon name="calendar" size={14} /></span></div>
         <div className="value">{count("booked")}<small> / {offered} offered</small></div>
-        <div className="hint">Booked from the lead's own reply</div>
+        <div className="hint">{s.booked_after_follow_up ? `${s.booked_after_follow_up} of them after a follow-up` : "Booked from the lead's own reply"}</div>
       </div>
       <div className={`card kpi ${human ? "warn" : ""}`}>
         <div className="label">Needs a person <span className="kpi-icon"><Icon name="hand" size={14} /></span></div>
@@ -132,6 +139,7 @@ function Leads() {
                   <td>
                     <StatusBadge status={l.status} />
                     {l.status_reason && l.status !== "booked" && <div className="reason" title={l.status_reason}>{l.status_reason}</div>}
+                    {l.next_follow_up && <div className="reason">{l.follow_ups < 2 ? `Follow-up ${l.follow_ups + 1}` : "Closes"} on {shortDay(l.next_follow_up)} if no reply</div>}
                   </td>
                   <td><Proof total={l.claims_total} failed={l.claims_failed} verified={l.claims_verified} /></td>
                   <td className="chev"><Icon name="chevron" /></td>

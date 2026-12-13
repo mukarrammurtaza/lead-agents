@@ -10,7 +10,7 @@ import smtplib
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
 from email.message import EmailMessage
-from email.utils import make_msgid
+from email.utils import format_datetime, make_msgid
 
 import httpx
 from sqlalchemy import select
@@ -283,6 +283,7 @@ class Tools:
             msg["To"] = to
             msg["Subject"] = subject
             msg["Message-ID"] = make_msgid(domain=config.SALES_EMAIL.split("@")[-1])
+            msg["Date"] = format_datetime(config.now())
             if in_reply_to:
                 msg["In-Reply-To"] = in_reply_to
                 msg["References"] = in_reply_to

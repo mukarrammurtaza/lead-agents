@@ -5,6 +5,7 @@
                         ├─ cold ─► follow-up (no times) ► nurture
                         └─ warm/hot ─► follow-up (3 times) ► awaiting_reply
     reply ──► booking ─┬─ booked ► booked │ declined ► closed │ re-offered ► awaiting_reply │ unclear ► needs_human
+    quiet ──► chaser ──┬─ replied ► booking │ follow-up 1, 2 ► awaiting_reply │ still quiet ► no_response
 
 After every agent, its claims are checked against the real systems (app/verify.py). Any claim
 that doesn't check out stops the lead and puts it in front of a human.
@@ -13,7 +14,7 @@ import time
 import traceback
 
 from . import config
-from .agents import booking, followup, research
+from .agents import booking, chaser, followup, research
 from .db import Lead, Run, SessionLocal
 from .llm import LLM, get_llm
 from .tools import Tools
@@ -125,9 +126,11 @@ def process_lead(lead_id: int, llm: LLM | None = None, faults: set[str] | None =
         tracer.record("orchestrator", "decision", "next: followup", output={"band": res["band"]})
         ftools = Tools(tracer, faults, agent="followup")
         out = followup.run(lead, res, llm, ftools)
+        sent_at = {"first_reply_at": config.now().isoformat(), "last_contact_at": config.now().isoformat(),
+                   "follow_ups": 0} if out["outcome"] == "sent" else {}
         _update_lead(lead_id, memory={"followup": {k: out.get(k) for k in (
             "outcome", "offering", "message_id", "body", "first_draft_problems", "draft", "reason")},
-            "offered_slots": out.get("slots", [])})
+            "offered_slots": out.get("slots", []), **sent_at})
         if out["outcome"] == "needs_human":
             _stop_for_human(lead_id, tracer, out["reason"])
             return "stopped"
@@ -170,6 +173,8 @@ def process_reply(lead_id: int, llm: LLM | None = None, faults: set[str] | None 
         if failed:
             _stop_for_human(lead_id, tracer, _caught(failed[0]))
             return "stopped"
+        if out["outcome"] == "reoffered":  # they're talking to us: the follow-up clock starts again
+            _update_lead(lead_id, memory={"last_contact_at": config.now().isoformat()})
         status = {"booked": "booked", "declined": "closed", "reoffered": "awaiting_reply"}[out["outcome"]]
         reason = {"booked": f"Meeting booked ({out.get('how')}).", "declined": "Lead declined.",
                   "reoffered": "Asked-for time not free; offered new times."}[out["outcome"]]
@@ -179,7 +184,65 @@ def process_reply(lead_id: int, llm: LLM | None = None, faults: set[str] | None 
     return _execute(lead_id, "reply", body, faults)
 
 
-AGENT_TEXT = {"followup": "follow-up", "booking": "booking", "research": "research"}
+# ---- quiet leads: chaser ------------------------------------------------------------------------
+
+def follow_up_due(lead: Lead) -> bool:
+    """Cheap check with no run and no trace, so the scheduler can ask it of every lead every few minutes."""
+    return lead.status == "awaiting_reply" and chaser.next_step(lead.memory or {}, config.now()) is not None
+
+
+def process_follow_up(lead_id: int, llm: LLM | None = None, faults: set[str] | None = None,
+                      now_anyway: bool = False) -> int:
+    """Follow up a lead who was offered a call and hasn't replied, or close it after the last follow-up."""
+    replied = {}
+
+    def body(run_id, tracer, faults):
+        with SessionLocal() as s:
+            row = s.get(Lead, lead_id)
+            lead, memory = lead_dict(row), dict(row.memory or {})
+        ctools = Tools(tracer, faults, agent="chaser")
+        out = chaser.run(lead, memory, ctools, now_anyway)
+        if out["outcome"] == "replied":
+            tracer.record("orchestrator", "decision", "next: booking", output={"reason": "the lead has replied"})
+            replied["yes"] = True
+            return "ok"
+        if out["outcome"] == "not_due":
+            _update_lead(lead_id, status="awaiting_reply")
+            return "ok"
+        if out["outcome"] == "needs_human":
+            _stop_for_human(lead_id, tracer, out["reason"])
+            return "stopped"
+        failed = _checked(run_id, lead_id, out["claims"], ctools)
+        if failed:
+            _stop_for_human(lead_id, tracer, _caught(failed[0]))
+            return "stopped"
+        if out["outcome"] == "closed":
+            _update_lead(lead_id, status="no_response",
+                         status_reason=f"No reply after {chaser.MAX_FOLLOW_UPS} follow-ups; closed for now.")
+            return "ok"
+        _update_lead(lead_id, status="awaiting_reply",
+                     status_reason=f"Follow-up {out['n']} of {chaser.MAX_FOLLOW_UPS} sent with new times; waiting for a reply.",
+                     memory={"follow_ups": out["n"], "last_contact_at": config.now().isoformat(),
+                             "offered_slots": out["slots"],
+                             "follow_up_ids": memory.get("follow_up_ids", []) + [out["message_id"]]})
+        return "ok"
+
+    run_id = _execute(lead_id, "follow_up", body, faults)
+    if replied:
+        process_reply(lead_id, llm, faults)
+    return run_id
+
+
+def run_due_follow_ups(llm: LLM | None = None) -> list[int]:
+    """Follow up every quiet lead that is due. Called by the scheduler in app/main.py and POST /api/follow-ups/run."""
+    with SessionLocal() as s:
+        due = [l.id for l in s.query(Lead).filter(Lead.status == "awaiting_reply").all() if follow_up_due(l)]
+    for lead_id in due:
+        process_follow_up(lead_id, llm)
+    return due
+
+
+AGENT_TEXT = {"followup": "follow-up", "booking": "booking", "research": "research", "chaser": "chaser"}
 CLAIM_TEXT = {"email_sent": "the email was sent", "meeting_booked": "the meeting was booked",
               "crm_updated": "the CRM was updated"}
 

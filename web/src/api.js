@@ -18,6 +18,7 @@ export const api = {
   createLead: (body) => call("POST", "/api/leads", body),
   reply: (id, text, faults = []) => call("POST", `/api/leads/${id}/reply`, { text, faults }),
   checkReply: (id) => call("POST", `/api/leads/${id}/check-reply`),
+  followUp: (id) => call("POST", `/api/leads/${id}/follow-up`),
   decide: (id, body) => call("POST", `/api/leads/${id}/decision`, body),
   calendar: () => call("GET", "/api/calendar?days=21"),
   stats: () => call("GET", "/api/stats"),

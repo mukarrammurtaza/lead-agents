@@ -82,7 +82,7 @@ class Lead(Base):
     company: Mapped[str] = mapped_column(String(200), default="")
     title: Mapped[str] = mapped_column(String(200), default="")
     message: Mapped[str] = mapped_column(Text, default="")
-    # new | running | awaiting_reply | needs_human | booked | nurture | disqualified | closed | failed
+    # new | running | awaiting_reply | needs_human | booked | nurture | disqualified | closed | no_response | failed
     status: Mapped[str] = mapped_column(String(30), default="new")
     status_reason: Mapped[str] = mapped_column(Text, default="")
     fit_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -95,7 +95,7 @@ class Run(Base):
     __tablename__ = "runs"
     id: Mapped[int] = mapped_column(primary_key=True)
     lead_id: Mapped[int] = mapped_column(ForeignKey("leads.id"), index=True)
-    trigger: Mapped[str] = mapped_column(String(20))  # intake | reply | human
+    trigger: Mapped[str] = mapped_column(String(20))  # intake | reply | human | follow_up
     status: Mapped[str] = mapped_column(String(20), default="running")  # running | ok | stopped | failed
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)

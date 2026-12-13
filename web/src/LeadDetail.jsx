@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { api } from "./api.js";
-import { Avatar, Band, Icon, StatusBadge, usePolling } from "./ui.jsx";
+import { Avatar, Band, Icon, StatusBadge, shortDay, usePolling } from "./ui.jsx";
 
 const TZ = "Europe/London";
 const fmtMs = (ms) => (ms == null ? "" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
@@ -9,7 +9,7 @@ const CLAIM_TEXT = {
   meeting_booked: "Meeting booked",
   crm_updated: "CRM updated",
 };
-const AGENT = { research: "Research agent", followup: "Follow-up agent", booking: "Booking agent" };
+const AGENT = { research: "Research agent", followup: "Follow-up agent", booking: "Booking agent", chaser: "Chaser agent" };
 
 function Caught({ lead }) {
   const bad = lead.claims.filter((c) => !c.verified);
@@ -236,7 +236,11 @@ function ReplyBox({ lead }) {
       <div className="buttons">
         <button className="btn" onClick={() => run(api.reply(lead.id, text, fault ? ["calendar_drop"] : []))}>Send reply</button>
         <button className="btn ghost" onClick={() => run(api.checkReply(lead.id))}>Check inbox</button>
+        <button className="btn ghost" onClick={() => run(api.followUp(lead.id))}>{lead.follow_ups >= 2 ? "Close as no response" : "Follow up now"}</button>
       </div>
+      {lead.next_follow_up && <p className="small muted">
+        {lead.follow_ups >= 2 ? "Closes as no response" : `Follow-up ${lead.follow_ups + 1} of 2 goes out`} on {shortDay(lead.next_follow_up)} if they don't reply. A reply stops it.
+      </p>}
       {msg && <p className="small muted">{msg}</p>}
     </div>
   );

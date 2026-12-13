@@ -64,6 +64,8 @@ lead replies ───┴─► booking ─┬─ picks / proposes a free time �
   (via Mailpit)              ├─ proposes a busy time ─► offer new times
                              ├─ declines ─► close
                              └─ auto-reply / unclear ─► stop, ask
+no reply ───► chaser ─► follow-up 1 (2 working days) ─► follow-up 2 (3 more) ─► closed: no response (3 more)
+              (any reply stops it and goes to booking)
 after every agent: verifier ─► Mailpit / calendar / CRM ─► any claim unconfirmed ─► stop, ask
 ```
 
@@ -88,6 +90,15 @@ the reply says it. ("2 please" came back from the model as "option 2, Wednesday 
 booked the wrong slot.) Auto-replies are caught by code, not left to the prompt. Code picks the slot, refuses a
 taken one, books it, and sends the confirmation with a calendar invite.
 
+**Chaser agent.** Most leads who don't book simply never answer. If a lead offered a call hasn't replied after
+2 working days, they get a short follow-up with three fresh free times; 3 working days later a last one; 3
+days after that the lead is closed as "no response" in the CRM. Before every follow-up the inbox is checked
+first: if they've replied, nothing is sent and the booking agent takes the reply. There's no model in this
+agent, so a follow-up can't contain anything made up. Each follow-up is checked like every other email (in
+the mailbox, CRM stage `follow_up_1` / `follow_up_2`), so one that "went out" but didn't is caught. A
+scheduler in the API checks for due follow-ups every 15 minutes (`FOLLOW_UP_EVERY_MIN`, 0 turns it off); a
+lead's page has a "Follow up now" button.
+
 **Checked results.** After each agent, [app/verify.py](app/verify.py) checks each claim in a fresh database
 session or through Mailpit's API: `email_sent` (message with that Message-ID, to that address, with the invite
 when one was promised), `meeting_booked` (event exists at that time, with that attendee, overlapping nothing),
@@ -102,9 +113,9 @@ agent, the kind of step (model / tool / check / decision), input, output, time a
 
 ![Pipeline: headline numbers, a stage bar to filter by, and every lead with its fit, status and checked claims](portfolio-upload/1-pipeline.png)
 
-**Leads.** Headline numbers (meetings booked from offers, leads waiting for a person, claims checked and false
-ones caught), a pipeline bar you can click to filter by stage, and the lead table: fit score, status with the
-reason, and how many of the agents' claims were confirmed.
+**Leads.** Headline numbers (median time from enquiry to first reply, meetings booked from offers and how many
+came after a follow-up, leads waiting for a person, claims checked and false ones caught), a pipeline bar you can click to filter by stage, and the lead table: fit score, status with the
+reason, when its next follow-up goes out, and how many of the agents' claims were confirmed.
 
 **A lead's page** reads top to bottom as what happened: what they asked, how they were researched and scored
 (points per criterion, so a score can be argued with), every email in the thread, and on the right each claim
@@ -129,8 +140,8 @@ form, or "break the calendar" on a lead's reply box.
 When the orchestrator stops, the lead shows why and buttons for a person's decision (treat as
 hot / warm / cold, or disqualify); the lead then continues from there.
 
-The screenshots come from `python -m tools.demo_data`, which runs 16 of the fictional test leads through the
-real agents (two with an injected fault), then `tools/screenshots.sh` (headless Google Chrome on macOS, 1440×900, light and
+The screenshots come from `python -m tools.demo_data`, which runs 18 of the fictional test leads through the
+real agents (two with an injected fault, four that went quiet and were followed up with the clock wound back a few days), then `tools/screenshots.sh` (headless Google Chrome on macOS, 1440×900, light and
 dark themes).
 
 ## Real-data mode (optional)
@@ -244,9 +255,11 @@ Any OpenAI-compatible server (vLLM, LM Studio, Together, …) works with `openai
 | `GET` | `/api/leads/{id}` | Everything about a lead: claims, runs with every trace step, CRM, emails, meetings |
 | `POST` | `/api/leads/{id}/reply` | Demo: the lead replies `{text}` (sent through Mailpit); runs the booking agent |
 | `POST` | `/api/leads/{id}/check-reply` | Run the booking agent on the newest real reply in the inbox |
+| `POST` | `/api/leads/{id}/follow-up` | Send this lead's next follow-up now (the inbox is checked first) |
+| `POST` | `/api/follow-ups/run` | Follow up every quiet lead that is due (the scheduler calls the same code) |
 | `POST` | `/api/leads/{id}/decision` | A person's answer when the orchestrator stopped: `{outcome: "scored", band}` or `{outcome: "disqualified"}` |
 | `GET` | `/api/calendar` | The sales calendar |
-| `GET` | `/api/stats` | Counts by status, claims verified / failed, tokens |
+| `GET` | `/api/stats` | Counts by status, claims verified / failed, tokens, median first-reply time, follow-ups sent |
 | `GET` | `/api/eval` | The latest eval run's measures (the Results page) |
 
 ## Not done yet
@@ -256,7 +269,7 @@ Any OpenAI-compatible server (vLLM, LM Studio, Together, …) works with `openai
 - **Real-data results.** See [Real-data mode](#real-data-mode-optional): labels to confirm, and a first run
   of the Gmail / Google Calendar path on real accounts.
 - **Email intake.** Leads arrive through the form/API; reading them from a mailbox isn't wired up yet.
-- Planned next: a prep agent (one-page brief before each call), chasing no-shows, replaying a failed run from
+- Planned next: a prep agent (one-page brief before each call), following up no-shows after a booked call, replaying a failed run from
   the failed step, a cost column (local vs. Claude / OpenAI list prices), an "approve before sending" switch,
   and an audit mode that imports another system's run logs and flags unverified claims.
 

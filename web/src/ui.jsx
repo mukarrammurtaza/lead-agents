@@ -9,10 +9,21 @@ export const STATUS_LABEL = {
   nurture: "Nurture",
   disqualified: "Disqualified",
   closed: "Closed",
+  no_response: "No response",
   failed: "Failed",
 };
 // Pipeline order: where a lead is in the sale, left to right.
-export const STAGES = ["running", "awaiting_reply", "booked", "needs_human", "nurture", "closed", "disqualified"];
+export const STAGES = ["running", "awaiting_reply", "booked", "needs_human", "nurture", "closed", "no_response", "disqualified"];
+
+// "Wed 13 Jan" for a YYYY-MM-DD date.
+export const shortDay = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+
+export function seconds(s) {
+  if (s == null) return "–";
+  if (s < 90) return `${Math.round(s)} s`;
+  if (s < 5400) return `${Math.round(s / 60)} min`;
+  return `${Math.round(s / 3600)} h`;
+}
 
 export function usePolling(fn, deps, ms = 2000) {
   const [data, setData] = useState(null);
@@ -88,6 +99,7 @@ const P = {
   alert: "M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
   shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zm-3-10 2 2 4-4",
   users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm13 10v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
+  clock: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",
   calendar: "M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
   hand: "M18 11V6a2 2 0 0 0-4 0v5m0-1V4a2 2 0 0 0-4 0v6m0 0V6a2 2 0 0 0-4 0v8l-1.5-1.5a2 2 0 0 0-3 2.6L9 21h9a3 3 0 0 0 3-3v-7a2 2 0 0 0-3 0",
   chevron: "m9 18 6-6-6-6",

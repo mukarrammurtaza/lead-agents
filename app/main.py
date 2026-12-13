@@ -1,4 +1,9 @@
 """HTTP API + the built dashboard. Interactive docs at /docs."""
+import logging
+import os
+import statistics
+import threading
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -10,6 +15,7 @@ from sqlalchemy import func, select
 
 from . import config, orchestrator
 from .config import as_utc
+from .agents.chaser import next_due_on
 from .db import Claim, Lead, Run, SessionLocal, Step
 from .seed import seed
 from .tools import Tools
@@ -18,9 +24,23 @@ app = FastAPI(title="Lead agents", description="Lead intake → research → rep
 FAULTS = {"email_drop", "calendar_drop", "crm_drop"}
 
 
+# Every few minutes, follow up quiet leads that are due (app/agents/chaser.py). 0 turns it off.
+FOLLOW_UP_EVERY_MIN = float(os.getenv("FOLLOW_UP_EVERY_MIN", "15"))
+
+
+def _follow_up_loop(stop: threading.Event):
+    while not stop.wait(FOLLOW_UP_EVERY_MIN * 60):
+        try:
+            orchestrator.run_due_follow_ups()
+        except Exception:  # a bad tick is logged; the next one tries again
+            logging.exception("follow-up tick failed")
+
+
 @app.on_event("startup")
 def _startup():
     seed()
+    if FOLLOW_UP_EVERY_MIN > 0:
+        threading.Thread(target=_follow_up_loop, args=(threading.Event(),), daemon=True).start()
 
 
 class LeadIn(BaseModel):
@@ -51,7 +71,10 @@ def _lead_summary(lead: Lead, claims: list[Claim]) -> dict:
             "status": lead.status, "status_reason": lead.status_reason, "fit_score": lead.fit_score,
             "fit_band": lead.fit_band, "created_at": _iso(lead.created_at),
             "claims_total": len(claims), "claims_verified": sum(1 for c in claims if c.verified),
-            "claims_failed": sum(1 for c in claims if c.verified is False)}
+            "claims_failed": sum(1 for c in claims if c.verified is False),
+            "follow_ups": (lead.memory or {}).get("follow_ups", 0),
+            "next_follow_up": (d.isoformat() if lead.status == "awaiting_reply" and (d := next_due_on(lead.memory or {}))
+                               else None)}
 
 
 @app.get("/api/health")
@@ -148,6 +171,47 @@ def human_decision(lead_id: int, body: DecisionIn, bg: BackgroundTasks):
     return {"ok": True}
 
 
+@app.post("/api/leads/{lead_id}/follow-up")
+def follow_up_now(lead_id: int, bg: BackgroundTasks):
+    """Send this lead's next follow-up now instead of waiting for it to fall due (the inbox is still checked first)."""
+    with SessionLocal() as s:
+        lead = s.get(Lead, lead_id)
+        if not lead:
+            raise HTTPException(404, "No such lead")
+        if lead.status != "awaiting_reply":
+            raise HTTPException(409, f"Lead is '{lead.status}', not waiting for a reply")
+    bg.add_task(orchestrator.process_follow_up, lead_id, None, None, True)
+    return {"ok": True}
+
+
+@app.post("/api/follow-ups/run")
+def follow_ups_run(bg: BackgroundTasks):
+    """Follow up every quiet lead that is due now (the scheduler does this every FOLLOW_UP_EVERY_MIN minutes)."""
+    with SessionLocal() as s:
+        due = [l.id for l in s.scalars(select(Lead).where(Lead.status == "awaiting_reply")).all()
+               if orchestrator.follow_up_due(l)]
+    for lead_id in due:
+        bg.add_task(orchestrator.process_follow_up, lead_id)
+    return {"due": due}
+
+
+def speed_to_lead(leads: list[Lead]) -> dict:
+    """How fast leads hear back, and what following up does. From the leads' own timestamps, not estimates."""
+    waits = []
+    for l in leads:
+        first = (l.memory or {}).get("first_reply_at")
+        if first:
+            waits.append((as_utc(datetime.fromisoformat(first)) - as_utc(l.created_at)).total_seconds())
+    followed = [l for l in leads if (l.memory or {}).get("follow_ups")]
+    return {"median_first_reply_s": round(statistics.median(waits), 1) if waits else None,
+            "replied_to": len(waits),
+            "awaiting_reply": sum(1 for l in leads if l.status == "awaiting_reply"),
+            "followed_up": len(followed),
+            "follow_ups_sent": sum((l.memory or {}).get("follow_ups", 0) for l in leads),
+            "booked_after_follow_up": sum(1 for l in followed if l.status == "booked"),
+            "no_response": sum(1 for l in leads if l.status == "no_response")}
+
+
 @app.get("/api/calendar")
 def calendar(days: int = 21):
     return Tools().calendar_list(days)
@@ -173,10 +237,11 @@ def stats():
         claims = s.execute(select(Claim.verified, func.count()).group_by(Claim.verified)).all()
         runs = s.execute(select(func.count(), func.avg(Run.duration_ms), func.sum(Run.tokens_in),
                                 func.sum(Run.tokens_out))).one()
+        speed = speed_to_lead(s.scalars(select(Lead)).all())
     c = {bool(k): v for k, v in claims}
     return {"leads_by_status": by_status, "claims_verified": c.get(True, 0), "claims_failed": c.get(False, 0),
             "runs": runs[0], "avg_run_ms": int(runs[1] or 0), "tokens_in": runs[2] or 0, "tokens_out": runs[3] or 0,
-            "model": config.LLM_MODEL, "provider": config.LLM_PROVIDER}
+            "model": config.LLM_MODEL, "provider": config.LLM_PROVIDER, **speed}
 
 
 DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
