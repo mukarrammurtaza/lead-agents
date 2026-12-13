@@ -10,6 +10,7 @@
 After every agent, its claims are checked against the real systems (app/verify.py). Any claim
 that doesn't check out stops the lead and puts it in front of a human.
 """
+import re
 import time
 import traceback
 
@@ -157,6 +158,8 @@ def process_reply(lead_id: int, llm: LLM | None = None, faults: set[str] | None 
             row = s.get(Lead, lead_id)
             lead, memory = lead_dict(row), dict(row.memory or {})
         btools = Tools(tracer, faults, agent="booking")
+        if memory.get("outbound") and _opted_out(lead, memory, btools, tracer):
+            return "ok"
         out = booking.run(lead, memory, llm, btools)
         handled = memory.get("handled_replies", []) + ([out["reply_id"]] if out.get("reply_id") else [])
         _update_lead(lead_id, memory={"booking": {k: out.get(k) for k in ("outcome", "reading", "event", "how",
@@ -184,6 +187,29 @@ def process_reply(lead_id: int, llm: LLM | None = None, faults: set[str] | None 
     return _execute(lead_id, "reply", body, faults)
 
 
+OPT_OUT = re.compile(r"^\W*(no|nope|no thanks?|no,? thank you|not interested|unsubscribe|remove me|stop|"
+                     r"please (remove|stop)|take me off)\b", re.I)
+
+
+def _opted_out(lead: dict, memory: dict, tools: Tools, tracer: Tracer) -> bool:
+    """An outbound lead who answers "no" / "unsubscribe" is never emailed again. Code decides, not the model."""
+    from .outbound import agent as outbound
+    reply = tools.email_latest_from(lead["email"])
+    if not reply or reply["message_id"] in memory.get("handled_replies", []):
+        return False
+    text = booking._strip_quoted(reply["text"])
+    if not OPT_OUT.match(text.strip()):
+        return False
+    outbound.suppress(lead["email"], "Replied asking not to be contacted.")
+    if memory.get("website_domain"):  # "take us off your list" means the business, not one inbox
+        outbound.suppress(memory["website_domain"], f"{lead['email']} replied asking not to be contacted.")
+    tools.crm_update(lead["email"], "do_not_contact", note="Asked not to be contacted; on the suppression list.")
+    tracer.record("orchestrator", "decision", "opted_out", output={"reply": text[:200]})
+    _update_lead(lead["id"], status="closed", status_reason="Asked not to be contacted; won't be emailed again.",
+                 memory={"handled_replies": memory.get("handled_replies", []) + [reply["message_id"]]})
+    return True
+
+
 # ---- quiet leads: chaser ------------------------------------------------------------------------
 
 def follow_up_due(lead: Lead) -> bool:
@@ -201,6 +227,11 @@ def process_follow_up(lead_id: int, llm: LLM | None = None, faults: set[str] | N
             row = s.get(Lead, lead_id)
             lead, memory = lead_dict(row), dict(row.memory or {})
         ctools = Tools(tracer, faults, agent="chaser")
+        if memory.get("outbound"):
+            from .outbound.agent import is_suppressed
+            if is_suppressed(lead["email"], memory.get("website_domain", "")):
+                _update_lead(lead_id, status="closed", status_reason="On the do-not-contact list; no follow-up.")
+                return "ok"
         out = chaser.run(lead, memory, ctools, now_anyway)
         if out["outcome"] == "replied":
             tracer.record("orchestrator", "decision", "next: booking", output={"reason": "the lead has replied"})

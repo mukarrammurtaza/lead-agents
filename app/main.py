@@ -212,6 +212,121 @@ def speed_to_lead(leads: list[Lead]) -> dict:
             "no_response": sum(1 for l in leads if l.status == "no_response")}
 
 
+# ---- outbound: real businesses, researched from their own sites; nothing sent without approval -------
+
+class DiscoverIn(BaseModel):
+    offer: Literal["consulting", "flowsense"]
+    category: str = Field("", description="An OpenStreetMap preset label from GET /api/outbound/offers")
+    area: str = Field("", max_length=120, description="City or region name as on OpenStreetMap, e.g. Leeds, Doha")
+    websites: list[str] = Field(default_factory=list, max_length=200, description="Or: one website per line")
+    country: str = Field("", max_length=80)
+    limit: int = Field(10, ge=1, le=50)
+
+
+class ApproveIn(BaseModel):
+    subject: str = Field("", max_length=200)
+    body: str = Field("", max_length=5000)
+
+
+def _research_all(ids: list[int]):
+    from .outbound import agent as outbound
+    for pid in ids:  # one at a time: a local model is busy enough with one
+        try:
+            outbound.research(pid)
+        except Exception as e:
+            logging.exception("research failed")
+            outbound._update(pid, status="unreadable", status_reason=f"{type(e).__name__}: {e}")
+
+
+def _prospect_dict(p, full=False) -> dict:
+    d = {"id": p.id, "offer": p.offer, "name": p.name, "website": p.website, "domain": p.domain,
+         "category": p.category, "city": p.city, "country": p.country, "source": p.source,
+         "source_url": p.source_url, "email": p.email, "status": p.status, "status_reason": p.status_reason,
+         "score": p.score, "band": p.band, "facts_count": len(p.facts or []), "dropped_count": len(p.dropped or []),
+         "lead_id": p.lead_id}
+    if full:
+        d |= {"email_url": p.email_url, "facts": p.facts, "dropped": p.dropped, "breakdown": p.breakdown,
+              "draft": p.draft}
+    return d
+
+
+@app.get("/api/outbound/offers")
+def outbound_offers():
+    from .outbound import offers
+    return [{"key": o.key, "label": o.label, "about_us": o.about_us, "categories": list(o.categories)}
+            for o in offers.OFFERS.values()]
+
+
+@app.post("/api/outbound/discover", status_code=201)
+def outbound_discover(body: DiscoverIn, bg: BackgroundTasks):
+    """Find businesses (OpenStreetMap or a website list), store them, and research each in the background."""
+    from .outbound import agent as outbound, discover, offers
+    offer = offers.get(body.offer)
+    if body.websites:
+        found = discover.from_websites(body.websites, body.country)
+    else:
+        if body.category not in offer.categories or not body.area.strip():
+            raise HTTPException(422, f"Pick a category ({', '.join(offer.categories)}) and an area, or paste websites")
+        try:
+            found = discover.from_openstreetmap(offer.categories[body.category], body.area.strip(), body.limit,
+                                                country=body.country.strip())
+        except Exception as e:
+            raise HTTPException(502, f"OpenStreetMap search failed: {type(e).__name__}: {e}")
+    ids = outbound.add_prospects(body.offer, found[:body.limit])
+    bg.add_task(_research_all, ids)
+    return {"found": len(found), "new": len(ids), "ids": ids}
+
+
+@app.get("/api/outbound/prospects")
+def outbound_prospects():
+    from .db import Prospect
+    with SessionLocal() as s:
+        return [_prospect_dict(p) for p in s.scalars(select(Prospect).order_by(Prospect.id.desc())).all()]
+
+
+@app.get("/api/outbound/prospects/{pid}")
+def outbound_prospect(pid: int):
+    from .db import Prospect
+    with SessionLocal() as s:
+        p = s.get(Prospect, pid)
+        if not p:
+            raise HTTPException(404, "No such prospect")
+        return _prospect_dict(p, full=True)
+
+
+@app.post("/api/outbound/prospects/{pid}/research")
+def outbound_research(pid: int, bg: BackgroundTasks):
+    bg.add_task(_research_all, [pid])
+    return {"ok": True}
+
+
+@app.post("/api/outbound/prospects/{pid}/approve")
+def outbound_approve(pid: int, body: ApproveIn):
+    """A person read the draft and approves it (edits allowed). Only now is anything sent."""
+    from .outbound import agent as outbound
+    try:
+        lead_id = outbound.approve_and_send(pid, body.subject or None, body.body or None)
+    except outbound.NotAllowed as e:
+        raise HTTPException(409, str(e))
+    return {"lead_id": lead_id}
+
+
+@app.post("/api/outbound/prospects/{pid}/skip")
+def outbound_skip(pid: int, block: bool = False):
+    from .db import Prospect
+    from .outbound import agent as outbound
+    with SessionLocal() as s:
+        p = s.get(Prospect, pid)
+        if not p:
+            raise HTTPException(404, "No such prospect")
+        domain = p.domain
+    if block:
+        outbound.suppress(domain, "Blocked by hand.")
+    outbound._update(pid, status="suppressed" if block else "skipped",
+                     status_reason="Blocked by hand: never contact." if block else "Skipped by hand.")
+    return {"ok": True}
+
+
 @app.get("/api/calendar")
 def calendar(days: int = 21):
     return Tools().calendar_list(days)

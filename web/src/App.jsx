@@ -3,6 +3,7 @@ import { api } from "./api.js";
 import { Avatar, Dot, Fit, Icon, Proof, STAGES, STATUS_LABEL, StatusBadge, seconds, shortDay, usePolling, useTheme } from "./ui.jsx";
 import LeadDetail from "./LeadDetail.jsx";
 import NewLead from "./NewLead.jsx";
+import Prospects from "./Prospects.jsx";
 
 const TZ = "Europe/London";
 
@@ -289,6 +290,7 @@ export default function App() {
   else if (hash.startsWith("#/new")) page = <NewLead />;
   else if (hash.startsWith("#/calendar")) page = <Calendar />;
   else if (hash.startsWith("#/results")) page = <Results />;
+  else if (hash.startsWith("#/find")) page = <Prospects />;
   else page = <Leads />;
   const tab = (h, label) => {
     const on = h === "#/" ? hash === "#/" || hash === "" || !!leadMatch : hash.startsWith(h);
@@ -309,6 +311,7 @@ export default function App() {
           </a>
           <nav className="nav">
             {tab("#/", "Leads")}
+            {tab("#/find", "Find clients")}
             {tab("#/calendar", "Calendar")}
             {tab("#/results", "Results")}
             <a href="#/new" className="new">+ New lead</a>

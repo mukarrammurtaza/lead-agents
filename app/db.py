@@ -135,6 +135,45 @@ class Claim(Base):
     check_ms: Mapped[float] = mapped_column(Float, default=0)
 
 
+# ---- outbound: businesses we might contact -----------------------------------------------------
+
+class Prospect(Base):
+    """A real business found on the map or in a list. Nothing is sent until a person approves the draft."""
+    __tablename__ = "prospects"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    offer: Mapped[str] = mapped_column(String(30))
+    name: Mapped[str] = mapped_column(String(200))
+    website: Mapped[str] = mapped_column(String(300))
+    domain: Mapped[str] = mapped_column(String(200), index=True)
+    category: Mapped[str] = mapped_column(String(120), default="")
+    city: Mapped[str] = mapped_column(String(120), default="")
+    country: Mapped[str] = mapped_column(String(80), default="")
+    source: Mapped[str] = mapped_column(String(30))          # openstreetmap | list
+    source_url: Mapped[str] = mapped_column(String(300))
+    email: Mapped[str] = mapped_column(String(200), default="")
+    email_url: Mapped[str] = mapped_column(String(300), default="")  # the page that publishes it
+    # found | researching | draft_ready | no_contact | not_a_fit | unreadable | sent | skipped | suppressed
+    status: Mapped[str] = mapped_column(String(30), default="found")
+    status_reason: Mapped[str] = mapped_column(Text, default="")
+    facts: Mapped[list] = mapped_column(JSON, default=list)          # [{fact, quote, url}] all checked
+    dropped: Mapped[list] = mapped_column(JSON, default=list)        # facts whose quote wasn't on the page
+    score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    band: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    breakdown: Mapped[list] = mapped_column(JSON, default=list)
+    draft: Mapped[dict] = mapped_column(JSON, default=dict)          # {subject, body, problems}
+    lead_id: Mapped[int | None] = mapped_column(ForeignKey("leads.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Suppression(Base):
+    """Never email these again: asked to stop, declined, or blocked by hand. A domain blocks the whole business."""
+    __tablename__ = "suppressions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    value: Mapped[str] = mapped_column(String(200), unique=True)  # an email or a domain
+    reason: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 engine = create_engine(config.DATABASE_URL, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 

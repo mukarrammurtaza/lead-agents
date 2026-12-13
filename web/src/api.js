@@ -23,4 +23,11 @@ export const api = {
   calendar: () => call("GET", "/api/calendar?days=21"),
   stats: () => call("GET", "/api/stats"),
   evalResults: () => call("GET", "/api/eval"),
+  outboundOffers: () => call("GET", "/api/outbound/offers"),
+  discover: (body) => call("POST", "/api/outbound/discover", body),
+  prospects: () => call("GET", "/api/outbound/prospects"),
+  prospect: (id) => call("GET", `/api/outbound/prospects/${id}`),
+  research: (id) => call("POST", `/api/outbound/prospects/${id}/research`),
+  approve: (id, body) => call("POST", `/api/outbound/prospects/${id}/approve`, body),
+  skip: (id, block = false) => call("POST", `/api/outbound/prospects/${id}/skip?block=${block}`),
 };

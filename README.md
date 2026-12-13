@@ -120,6 +120,48 @@ when one was promised), `meeting_booked` (event exists at that time, with that a
 **Run trace.** Every step is written as it happens, so a crash still leaves the trace up to the crash: the
 agent, the kind of step (model / tool / check / decision), input, output, time and tokens.
 
+## Finding clients (outbound)
+
+The same agents, pointed outward: find real businesses, read their websites, and draft a first email that a
+person approves before it goes out. Two offers to search for: **AI automation for small businesses**
+(dentists, clinics, estate agents, trades...) and **Flowsense** (workforce management for mid-size firms with
+staff housing and fleets, mainly in the Gulf). The **Find clients** tab runs it.
+
+No data is made up, and that is checked in code, not left to the prompt:
+
+- **Real businesses.** Found on [OpenStreetMap](https://www.openstreetmap.org) (free, open data) by kind of
+  business and place (the search stays inside the country you give), or from a list of websites you paste.
+  Only businesses with a website are kept, each with a link to the map record it came from. The map is good
+  for UK and US small businesses but thin for Gulf companies (2 construction firms with a website in Doha), so
+  for Flowsense a list works better.
+- **Every fact is a quote.** The model reads up to 4 pages of their own site (robots.txt obeyed) and must copy
+  the exact words each fact comes from. Code checks every quote is really on that page; facts whose quote
+  isn't there are thrown out and shown as thrown out. A summary may not count more than its quote ("7 staff"
+  from a list of names is thrown out), and the email writer sees only their exact words, never the summaries.
+- **No guessed emails.** Only an address the business publishes on its own site (including ones Cloudflare
+  scrambles), with the page it's on; a shared inbox like info@ comes before a named person's. No address, no
+  draft: the prospect is marked "no published email" for a person to look into.
+- **A reason to write.** No email unless their own words show they need it: enquiry or booking wording for
+  AI automation, staff numbers, housing, fleet or manpower for Flowsense.
+- **No invented claims.** The draft may only use the checked facts and the offer text
+  ([app/outbound/offers.py](app/outbound/offers.py)); any other number, name or claim fails the fact check
+  (one redraft, then it's held for review). The opening "I saw on your website that..." must be built from
+  their words, and a result keeps its context ("in testing", "for a 3,000-employee company in Qatar").
+- **A person approves every email**, and can edit it first. There's a daily cap (`OUTBOUND_DAILY_CAP`, 20).
+  Real sending from Gmail stays off until `OUTBOUND_REAL_SEND=1`, and an email not signed with `SELLER_NAME`
+  is refused.
+- **"No" means never again.** A reply of "no", "unsubscribe", "remove me" and similar puts the address on a
+  do-not-contact list with the business's website, in code with no model; follow-ups stop, and the business is
+  skipped in future searches.
+  Every email ends with that opt-out line. Set `SENDER_ADDRESS` (a postal address) before emailing US
+  businesses.
+
+After approval the prospect becomes a normal lead: the send is checked in the mailbox like every other email,
+the chaser follows up twice if they don't answer, and any other reply goes to a person.
+
+Cold email rules differ by country. In the UK (PECR) cold email to limited companies is fine, but sole traders
+and partnerships need consent first; the draft page shows that reminder. Keep volumes small, use a separate sending domain, and don't scrape LinkedIn.
+
 ## The dashboard
 
 `http://localhost:8010`.
@@ -271,6 +313,10 @@ Any OpenAI-compatible server (vLLM, LM Studio, Together, …) works with `openai
 | `POST` | `/api/leads/{id}/follow-up` | Send this lead's next follow-up now (the inbox is checked first) |
 | `POST` | `/api/follow-ups/run` | Follow up every quiet lead that is due (the scheduler calls the same code) |
 | `POST` | `/api/leads/{id}/decision` | A person's answer when the orchestrator stopped: `{outcome: "scored", band}` or `{outcome: "disqualified"}` |
+| `POST` | `/api/outbound/discover` | Find businesses `{offer, category, area}` or `{offer, websites}` and research each |
+| `GET` | `/api/outbound/prospects` | Found businesses with status, fit and fact counts (`/{id}` for facts, quotes and draft) |
+| `POST` | `/api/outbound/prospects/{id}/approve` | Send the (optionally edited) draft `{subject, body}`; only now is anything sent |
+| `POST` | `/api/outbound/prospects/{id}/skip` | Skip, or `?block=true` to never contact that business |
 | `GET` | `/api/calendar` | The sales calendar |
 | `GET` | `/api/stats` | Counts by status, claims verified / failed, tokens, median first-reply time, follow-ups sent |
 | `GET` | `/api/eval` | The latest eval run's measures (the Results page) |
