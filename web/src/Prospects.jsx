@@ -11,6 +11,29 @@ const STATUS = {
 const TONE = { draft_ready: "ok", needs_review: "warn", sent: "ok", no_contact: "muted", not_a_fit: "muted",
   unreadable: "muted", skipped: "muted", suppressed: "bad", researching: "run", found: "run" };
 
+const COUNTRY_ALIASES = { uae: "AE", emirates: "AE", uk: "GB", england: "GB", ksa: "SA" };
+
+// Which Overture country a typed name means, and whether it's downloaded yet.
+function OvertureCountry({ country }) {
+  const [st] = usePolling(() => api.overtureStatus(), [], 5000);
+  const [msg, setMsg] = useState(null);
+  if (!st) return null;
+  const typed = country.trim().toLowerCase();
+  const code = COUNTRY_ALIASES[typed] || Object.keys(st).find((c) => c.toLowerCase() === typed || st[c].name.toLowerCase() === typed);
+  if (!code) return <p className="small muted wide">Overture search covers {Object.values(st).map((c) => c.name).join(", ")}.</p>;
+  const c = st[code];
+  if (c.job === "downloading") return <p className="small muted wide">Downloading {c.name} from Overture Maps (about 2 minutes)…</p>;
+  if (c.downloaded) return <p className="small muted wide">{c.name}: Overture data from {c.date}, searched locally.</p>;
+  return (
+    <p className="small wide">
+      {c.job ? `Download failed (${c.job}). ` : `${c.name} isn't downloaded yet. `}
+      <button type="button" className="btn ghost" onClick={() => api.overtureDownload(code).then(() => setMsg("Started.")).catch((e) => setMsg(e.message))}>
+        Download {c.name} (once, about 2 minutes)
+      </button> {msg}
+    </p>
+  );
+}
+
 function Find({ offers, onDone }) {
   const [offer, setOffer] = useState("consulting");
   const [mode, setMode] = useState("map");
@@ -27,8 +50,8 @@ function Find({ offers, onDone }) {
     setBusy(true);
     setMsg("Searching…");
     try {
-      const body = mode === "map" ? { offer, category, area, country, limit: 10 }
-        : { offer, country, websites: sites.split("\n").filter((l) => l.trim()) };
+      const body = mode === "list" ? { offer, source: "list", country, websites: sites.split("\n").filter((l) => l.trim()) }
+        : { offer, source: mode, category, area, country, limit: 10 };
       const r = await api.discover(body);
       setMsg(`Found ${r.found}, ${r.new} new. Each site is now being read; drafts appear below as they're ready.`);
       onDone();
@@ -43,26 +66,27 @@ function Find({ offers, onDone }) {
       <h3>Find businesses</h3>
       <div className="fields">
         <label>Offer
-          <select value={offer} onChange={(e) => { setOffer(e.target.value); setCountry(e.target.value === "flowsense" ? "Qatar" : "United Kingdom"); }}>
+          <select value={offer} onChange={(e) => { const f = e.target.value === "flowsense"; setOffer(e.target.value); setCountry(f ? "Qatar" : "United Kingdom"); setMode(f ? "overture" : "map"); }}>
             {offers.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
           </select>
         </label>
         <label>Source
           <select value={mode} onChange={(e) => setMode(e.target.value)}>
-            <option value="map">OpenStreetMap (businesses with a website)</option>
+            <option value="map">OpenStreetMap (good for UK and US small businesses)</option>
+            <option value="overture">Overture Maps (open data, best for the Gulf)</option>
             <option value="list">My list of websites</option>
           </select>
         </label>
-        {mode === "map" ? (
+        {mode !== "list" ? (
           <>
             <label>Kind of business
               <select value={category} onChange={(e) => setCategory(e.target.value)}>
                 {(o?.categories || []).map((c) => <option key={c}>{c}</option>)}
               </select>
             </label>
-            {offer === "flowsense" && <p className="small muted wide">The map lists few Gulf companies with a website; a pasted list of websites usually finds more.</p>}
-            <label>City or region (as named on the map)
-              <input value={area} onChange={(e) => setArea(e.target.value)} placeholder={offer === "flowsense" ? "Doha" : "Leeds"} required />
+            {mode === "map" && offer === "flowsense" && <p className="small muted wide">OpenStreetMap lists few Gulf companies with a website; Overture Maps finds far more.</p>}
+            <label>{mode === "overture" ? "City (empty for the whole country)" : "City or region (as named on the map)"}
+              <input value={area} onChange={(e) => setArea(e.target.value)} placeholder={offer === "flowsense" ? "Doha" : "Leeds"} required={mode === "map"} />
             </label>
           </>
         ) : (
@@ -71,8 +95,9 @@ function Find({ offers, onDone }) {
           </label>
         )}
         <label>Country (the search stays inside it)
-          <input value={country} onChange={(e) => setCountry(e.target.value)} placeholder={offer === "flowsense" ? "Qatar" : "United Kingdom"} required={mode === "map"} />
+          <input value={country} onChange={(e) => setCountry(e.target.value)} placeholder={offer === "flowsense" ? "Qatar" : "United Kingdom"} required={mode !== "list"} />
         </label>
+        {mode === "overture" && <OvertureCountry country={country} />}
       </div>
       <div className="buttons">
         <button className="btn" disabled={busy}>{busy ? "Searching…" : "Find and research"}</button>
@@ -104,7 +129,7 @@ function Detail({ id, onChange }) {
           <div className="small muted">
             {p.category}{p.city && ` · ${p.city}`}{p.country && ` · ${p.country}`} ·{" "}
             <a href={p.website} target="_blank" rel="noreferrer">{p.domain}</a> ·{" "}
-            <a href={p.source_url} target="_blank" rel="noreferrer">found on {p.source === "openstreetmap" ? "OpenStreetMap" : "your list"}</a>
+            <a href={p.source_url} target="_blank" rel="noreferrer">found on {{ openstreetmap: "OpenStreetMap", overture: "Overture Maps" }[p.source] || "your list"}</a>
           </div>
         </div>
         <span className={`pill ${TONE[p.status]}`}>{STATUS[p.status] || p.status}</span>

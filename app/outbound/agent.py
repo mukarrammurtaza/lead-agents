@@ -76,6 +76,35 @@ def _numbers(text: str) -> list[str]:
     return re.findall(r"\d+", low) + [w for w in re.findall(r"[a-z]+", low) if w in NUMBER_WORDS]
 
 
+def _tok(w: str) -> str:
+    return site.norm(w).strip(".,:;!?()[]\"'|")
+
+
+def _same_words_nearby(quote: str, pages: list[dict]) -> tuple[str, str] | None:
+    """A short quote whose words are all on the page side by side, only in another order: websites often lay
+    out "9,500" above "AVERAGE MANPOWER" and the model writes "AVERAGE MANPOWER: 9,500". Returns the page's own
+    text for that spot (url, text), which is what gets stored; the model's wording never is."""
+    want = [t for t in (_tok(w) for w in quote.split()) if t]
+    if not 3 <= len(want) <= 12:
+        return None
+    for pg in pages:
+        raw = pg["text"].split()
+        toks = [_tok(w) for w in raw]
+        for i in range(len(toks)):
+            window = toks[i:i + len(want) + 2]  # the same words, allowing two in between at most
+            if want[0] not in window and toks[i] not in want:
+                continue
+            left = list(want)
+            used = []
+            for j, t in enumerate(window):
+                if t in left:
+                    left.remove(t)
+                    used.append(i + j)
+            if not left:
+                return pg["url"], " ".join(raw[min(used):max(used) + 1])
+    return None
+
+
 def check_quotes(raw_facts, pages: list[dict]) -> tuple[list[dict], list[dict]]:
     """Keep a fact only if its quote is really on the page it names (or, failing that, any page read)."""
     by_url = {p["url"]: site.norm(p["text"]) for p in pages}
@@ -87,7 +116,7 @@ def check_quotes(raw_facts, pages: list[dict]) -> tuple[list[dict], list[dict]]:
         quote, fact, url = str(f.get("quote", "")).strip(), str(f.get("fact", "")).strip(), str(f.get("url", ""))
         q = site.norm(quote)
         words = len(q.split())
-        if not fact or words < 3 or words > 40:
+        if not fact or words < 2 or words > 40:
             dropped.append({**f, "why": "quote missing or wrong length"})
             continue
         extra = [n for n in _numbers(fact) if n not in _numbers(quote)]
@@ -99,6 +128,8 @@ def check_quotes(raw_facts, pages: list[dict]) -> tuple[list[dict], list[dict]]:
         elif q in every:  # right words, wrong page named: take the page it's actually on
             real = next(u for u, t in by_url.items() if q in t)
             kept.append({"fact": fact, "quote": quote, "url": real})
+        elif (near := _same_words_nearby(quote, pages)) and not [n for n in _numbers(fact) if n not in _numbers(near[1])]:
+            kept.append({"fact": fact, "quote": near[1], "url": near[0]})
         else:
             dropped.append({**f, "why": "quote not found on the page"})
     return kept, dropped
@@ -131,8 +162,16 @@ STOP = set("the a an and or of for to in on at by with from that this their your
            "variety wide including include offer offers provide provides".split())
 
 
+def _stem(w: str) -> str:
+    """undertakes / undertaking / undertake -> undertak; largest -> larg. Rough, but the same for both sides."""
+    for end in ("ing", "est", "es", "ed", "s", "e"):
+        if w.endswith(end) and len(w) - len(end) >= 4:
+            return w[: -len(end)]
+    return w
+
+
 def _content(text: str) -> set[str]:
-    return {w.rstrip("s") for w in re.findall(r"[a-z]{4,}", text.lower()) if w not in STOP}
+    return {_stem(w) for w in re.findall(r"[a-z]{4,}", text.lower()) if w not in STOP}
 
 
 def opener_unsupported(body: str, facts: list[dict], name: str) -> list[str]:

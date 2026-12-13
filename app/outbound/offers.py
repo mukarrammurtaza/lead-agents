@@ -20,6 +20,8 @@ class Offer:
     subject: str           # code-written subject; {name} is the business name
     # OpenStreetMap presets: label -> list of (tag, value). Discovery needs one, plus a place name.
     categories: dict = field(default_factory=dict)
+    # Overture Maps categories for the same labels (matched against its category or basic category).
+    overture: dict = field(default_factory=dict)
     good_countries: set = field(default_factory=set)
     # A result may only appear with its context: phrase -> words, one of which must be in the same email.
     results_need: dict = field(default_factory=dict)
@@ -49,6 +51,18 @@ CONSULTING = Offer(
         "Electricians": [("craft", "electrician")],
         "Car repair": [("shop", "car_repair")],
     },
+    overture={
+        "Dentists": ["dental_clinic", "general_dentistry", "cosmetic_dentistry", "pediatric_dentistry"],
+        "Clinics": ["outpatient_care_facility", "medical_center", "pediatric_clinic", "vision_or_eye_care_clinic"],
+        "Vets": ["veterinarian"],
+        "Physiotherapists": ["physical_therapy", "physiotherapist"],
+        "Estate agents": ["real_estate_agent", "real_estate_service"],
+        "Accountants": ["accountant"],
+        "Solicitors / lawyers": ["attorney_or_law_firm", "legal_service"],
+        "Plumbers": ["plumbing"],
+        "Electricians": ["electrician"],
+        "Car repair": ["automotive_repair"],
+    },
     good_countries={"united kingdom", "uk", "united states", "usa", "canada", "australia", "new zealand", "ireland"},
     results_need={"6 seconds": ("in testing",)},
     evidence=("takes enquiries",),
@@ -73,6 +87,15 @@ FLOWSENSE = Offer(
         "Facility management": [("office", "property_management")],
         "Employment / manpower agencies": [("office", "employment_agency")],
     },
+    overture={
+        "Construction companies": ["building_or_construction_service", "engineering_service", "building_contractor",
+                                   "structural_engineer", "steel_fabricator", "home_developer"],
+        "Builders (contractors)": ["contractor", "builder", "paving_contractor", "flooring_contractor"],
+        "Logistics companies": ["freight_and_cargo_service", "freight_forwarding_agency", "warehouse",
+                                "courier_and_delivery_service", "b2b_transportation_and_storage_service"],
+        "Facility management": ["property_management", "cleaning_service", "home_cleaning"],
+        "Employment / manpower agencies": ["employment_agency"],
+    },
     good_countries={"qatar", "united arab emirates", "uae", "saudi arabia", "oman", "kuwait", "bahrain"},
     results_need={"90%": ("3,000", "qatar"), "1,200": ("3,000", "qatar")},
     evidence=("size", "fit"),
@@ -89,15 +112,20 @@ def get(key: str) -> Offer:
 
 # ---- scoring: code decides, from verified facts only -------------------------------------------
 
-STAFF_RE = re.compile(r"(\d[\d,.]*)\s*\+?\s*(?:k\b)?\s*(?:employees|staff|workers|people|professionals|"
-                      r"workforce|team members|personnel|manpower)", re.I)
+_STAFF_WORDS = r"(?:employees|staff|workers|people|professionals|workforce|team members|personnel|manpower)"
+STAFF_RE = re.compile(
+    # "9,500 skilled workers", "2,500+ employees", "9,500 average manpower"
+    r"(\d[\d,.]*)\s*\+?\s*(?:k\b)?\s*(?:[a-z\-]+\s+){0,2}" + _STAFF_WORDS
+    # "a workforce of over 1,200", "manpower: 9,500"
+    + r"|" + _STAFF_WORDS + r"\s*:?\s*(?:of\s+)?(?:over\s+|more than\s+|around\s+|about\s+)?(\d[\d,.]*)\s*\+?\s*(k\b)?",
+    re.I)
 
 
 def staff_count(text: str) -> int | None:
     """'over 2,500 employees' -> 2500. Only from a verified quote, never estimated."""
     best = None
     for m in STAFF_RE.finditer(text):
-        raw = m.group(1).replace(",", "")
+        raw = (m.group(1) or m.group(2) or "").replace(",", "")
         try:
             n = float(raw)
         except ValueError:

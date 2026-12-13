@@ -221,6 +221,7 @@ class DiscoverIn(BaseModel):
     websites: list[str] = Field(default_factory=list, max_length=200, description="Or: one website per line")
     country: str = Field("", max_length=80)
     limit: int = Field(10, ge=1, le=50)
+    source: Literal["map", "overture", "list"] = Field("map", description="OpenStreetMap, Overture Maps, or websites")
 
 
 class ApproveIn(BaseModel):
@@ -257,13 +258,58 @@ def outbound_offers():
             for o in offers.OFFERS.values()]
 
 
+_overture_jobs: dict[str, str] = {}  # country code -> "downloading" / "failed: ..."
+
+
+@app.get("/api/outbound/overture")
+def overture_status():
+    """Which countries' Overture Maps data is downloaded (searches run on the local copy)."""
+    from .outbound import overture
+    out = overture.status()
+    for code, job in _overture_jobs.items():
+        out[code]["job"] = job
+    return out
+
+
+def _overture_download(code: str):
+    from .outbound import overture
+    try:
+        overture.download(code)
+        _overture_jobs.pop(code, None)
+    except Exception as e:
+        _overture_jobs[code] = f"failed: {type(e).__name__}: {e}"[:300]
+
+
+@app.post("/api/outbound/overture/{country}/download", status_code=202)
+def overture_download(country: str, bg: BackgroundTasks):
+    """Download (or refresh) one country's places from Overture Maps; about 2 minutes, in the background."""
+    from .outbound import overture
+    try:
+        code = overture.country_code(country)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    if _overture_jobs.get(code) == "downloading":
+        return {"country": code, "job": "downloading"}
+    _overture_jobs[code] = "downloading"
+    bg.add_task(_overture_download, code)
+    return {"country": code, "job": "downloading"}
+
+
 @app.post("/api/outbound/discover", status_code=201)
 def outbound_discover(body: DiscoverIn, bg: BackgroundTasks):
     """Find businesses (OpenStreetMap or a website list), store them, and research each in the background."""
     from .outbound import agent as outbound, discover, offers
     offer = offers.get(body.offer)
-    if body.websites:
+    if body.websites or body.source == "list":
         found = discover.from_websites(body.websites, body.country)
+    elif body.source == "overture":
+        from .outbound import overture
+        if body.category not in offer.overture:
+            raise HTTPException(422, f"Pick a category ({', '.join(offer.overture)})")
+        try:
+            found = overture.search(offer.overture[body.category], body.area, body.country, body.limit)
+        except (ValueError, FileNotFoundError) as e:
+            raise HTTPException(409 if isinstance(e, FileNotFoundError) else 422, str(e))
     else:
         if body.category not in offer.categories or not body.area.strip():
             raise HTTPException(422, f"Pick a category ({', '.join(offer.categories)}) and an area, or paste websites")

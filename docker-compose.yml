@@ -53,6 +53,7 @@ services:
     volumes:
       - ./eval/results:/srv/eval/results   # eval output lands in the repo
       - ./secrets:/run/secrets:ro          # real mode: the Google key file goes in ./secrets (git-ignored)
+      - ./private/overture:/srv/private/overture   # Overture Maps downloads, kept between restarts (git-ignored)
     extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       db: {condition: service_healthy}

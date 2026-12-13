@@ -355,3 +355,43 @@ def test_web_form_wording_counts_as_taking_enquiries():
 def test_a_shared_inbox_is_preferred_to_a_named_person():
     page = "Email danny@agent.example or sales@agent.example or mark@partner.example"
     assert site.published_emails(page, "agent.example")[0] == "sales@agent.example"
+
+
+def test_same_words_in_another_order_keep_the_pages_own_text():
+    # Seen on a real site: "9,500" sits above "AVERAGE MANPOWER"; the model wrote them the other way round.
+    pages = [{"url": "a", "text": "Read more \n 9,500 \n AVERAGE MANPOWER\n 5 \n SUBSIDIARIES"}]
+    kept, dropped = agent.check_quotes([{"fact": "Average manpower of 9,500", "quote": "AVERAGE MANPOWER: 9,500",
+                                          "url": "a"}], pages)
+    assert kept == [{"fact": "Average manpower of 9,500", "quote": "9,500 AVERAGE MANPOWER", "url": "a"}]
+    # Words that are on the page but far apart don't count
+    far = [{"url": "a", "text": "9,500 visitors a year. " + "word " * 20 + "Our average manpower is growing"}]
+    kept, _ = agent.check_quotes([{"fact": "x", "quote": "AVERAGE MANPOWER: 9,500", "url": "a"}], far)
+    assert kept == []
+
+
+def test_staff_numbers_in_the_ways_sites_write_them():
+    assert offers.staff_count("9,500 AVERAGE MANPOWER") == 9500
+    assert offers.staff_count("a workforce of over 1,200") == 1200
+    assert offers.staff_count("Manpower: 3,000") == 3000
+    assert offers.staff_count("Founded in 1963, serving 40 countries") is None  # a year is not a headcount
+
+
+def test_the_contact_page_is_read_before_deep_pages():
+    home = ('<a href="/project/mep-maintenance-services/">x</a><a href="/careers/">x</a>'
+            '<a href="/who-we-are/">x</a><a href="/get-in-touch/">x</a><a href="https://other.example/contact">x</a>')
+    links = site._links(home, "https://www.build.example/", "build.example")
+    assert links[:3] == ["https://www.build.example/get-in-touch/", "https://www.build.example/who-we-are/",
+                         "https://www.build.example/careers/"]
+
+
+def test_word_endings_dont_count_as_new_claims():
+    facts = [{"quote": "Acme is one of the largest companies undertaking EPIC projects"}]
+    ok = "I saw on your website that Acme undertakes EPIC projects. More."
+    assert agent.opener_unsupported(ok, facts, "Acme") == []
+
+
+def test_a_two_word_heading_can_be_a_fact():
+    pages = [{"url": "a", "text": "Who we are Manpower Accommodation Offices"}]
+    kept, _ = agent.check_quotes([{"fact": "They house their workers", "quote": "Manpower Accommodation",
+                                   "url": "a"}], pages)
+    assert kept and kept[0]["quote"] == "Manpower Accommodation"

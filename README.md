@@ -90,14 +90,20 @@ are set up ([app/outbound/offers.py](app/outbound/offers.py)): **AI automation f
 clinics, estate agents, trades...) and **Flowsense** (workforce management for firms with large teams, mainly in
 the Gulf).
 
-- **Real businesses**, from [OpenStreetMap](https://www.openstreetmap.org) by type and place, or from your own
-  list of websites.
+- **Real businesses**, from three free sources: [OpenStreetMap](https://www.openstreetmap.org) (good for UK and
+  US small businesses), [Overture Maps](https://overturemaps.org) (open data with far better Gulf coverage:
+  217 Doha construction firms with a website, against 2 on OpenStreetMap), or your own list of websites.
 - **Every fact is a quote** from their own website, and code checks the words are really on the page.
 - **Only published emails.** Addresses come from their website; nothing is guessed.
 - **A reason to write.** No email unless their website shows they need what you offer.
 - **You approve every email**, and can edit it first. There's a daily limit, and real sending stays off until
   you turn it on.
 - **"No" means never again.** The business is blocked for good and follow-ups stop.
+
+Overture data is downloaded once per country from the Find clients page (Gulf states, UK and Ireland), kept in
+`private/overture` (git-ignored, `OVERTURE_DIR`) and searched locally with DuckDB, so there are no rate limits.
+Overture is only used to find a company and its website; facts and the email still come from the company's own
+site.
 
 Settings: `SELLER_NAME` (your name, required to send), `SENDER_ADDRESS`, `OUTBOUND_DAILY_CAP` (default 20),
 `OUTBOUND_REAL_SEND=1` to send from Gmail. Cold email rules vary by country: in the UK, email limited companies
@@ -245,6 +251,8 @@ Any OpenAI-compatible server (vLLM, LM Studio, Together, …) works with `openai
 | `GET` | `/api/outbound/prospects` | Found businesses with status, fit and fact counts (`/{id}` for facts, quotes and draft) |
 | `POST` | `/api/outbound/prospects/{id}/approve` | Send the (optionally edited) draft `{subject, body}`; only now is anything sent |
 | `POST` | `/api/outbound/prospects/{id}/skip` | Skip, or `?block=true` to never contact that business |
+| `GET` | `/api/outbound/overture` | Which countries' Overture Maps data is downloaded |
+| `POST` | `/api/outbound/overture/{country}/download` | Download or refresh one country (about 2 minutes, then searched locally) |
 | `GET` | `/api/calendar` | The sales calendar |
 | `GET` | `/api/stats` | Counts by status, claims verified / failed, tokens, median first-reply time, follow-ups sent |
 | `GET` | `/api/eval` | The latest eval run's measures (the Results page) |

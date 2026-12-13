@@ -11,7 +11,9 @@ from urllib.robotparser import RobotFileParser
 import httpx
 
 UA = {"User-Agent": "lead-agents/0.1 (reads public business websites; one visit per site)"}
-PAGE_HINTS = ("about", "contact", "team", "services", "who-we-are", "company", "careers")
+# Pages worth reading, best first: where the email is, then who they are (size, staff), then what they do.
+PAGE_HINTS = (("contact", "get-in-touch", "reach-us", "enquir"), ("about", "who-we-are", "company", "our-story"),
+              ("team", "people", "manpower", "workforce", "careers"), ("services", "what-we-do"))
 MAX_PAGES = 4
 TEXT_PER_PAGE = 6000
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
@@ -81,15 +83,19 @@ def published_emails(page: str, domain: str) -> list[str]:
 
 
 def _links(page: str, base: str, domain: str) -> list[str]:
-    out = []
+    """Their own pages that match a hint, the most useful kind first and top-level pages before deep ones
+    (a contact page beats /project/...-services/)."""
+    found = {}
     for href in re.findall(r'<a[^>]+href=["\']([^"\'#]+)', page, re.I):
-        url = urljoin(base, href)
+        url = urljoin(base, href).split("?")[0]
         host = httpx.URL(url).host if url.startswith("http") else ""
-        if host.removeprefix("www.") != domain:
+        if host.removeprefix("www.") != domain or url in found:
             continue
-        if any(h in url.lower() for h in PAGE_HINTS) and url not in out:
-            out.append(url.split("?")[0])
-    return out
+        path = httpx.URL(url).path.lower()
+        rank = next((i for i, hints in enumerate(PAGE_HINTS) if any(h in path for h in hints)), None)
+        if rank is not None:
+            found[url] = (rank, path.strip("/").count("/"), len(found))
+    return sorted(found, key=found.get)
 
 
 def read_site(url: str, timeout: float = 10) -> dict:
