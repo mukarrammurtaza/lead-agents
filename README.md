@@ -92,7 +92,7 @@ the Gulf).
 
 - **Real businesses**, from three free sources: [OpenStreetMap](https://www.openstreetmap.org) (good for UK and
   US small businesses), [Overture Maps](https://overturemaps.org) (open data with far better Gulf coverage:
-  217 Doha construction firms with a website, against 2 on OpenStreetMap), or your own list of websites.
+  76 Doha construction firms with a website, against 2 on OpenStreetMap), or your own list of websites.
 - **Every fact is a quote** from their own website, and code checks the words are really on the page.
 - **Only published emails.** Addresses come from their website; nothing is guessed.
 - **A reason to write.** No email unless their website shows they need what you offer.
