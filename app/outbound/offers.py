@@ -27,6 +27,10 @@ class Offer:
     results_need: dict = field(default_factory=dict)
     # A prospect needs at least one of these criteria to score above 0: proof on their site that they need us.
     evidence: tuple = ()
+    # Fixed text written by us, not the model. When set, the model only writes the opening from their site and the
+    # email is: opening + proof + close. Our claims are then always the approved wording, never paraphrased.
+    proof: str = ""
+    close: str = ""
 
 
 CONSULTING = Offer(
@@ -75,11 +79,11 @@ FLOWSENSE = Offer(
               "staff housing. Old Excel spreadsheets can be imported as they are; the AI matches the columns and "
               "checks each row. Managers can ask questions in plain language and get a table back, and HR gets a "
               "weekly email of who is leaving, who is back and what needs action. It was built for a company in Qatar "
-              "with 3,000 employees and 1,200+ users, and cut its reporting effort by 90%."),
+              "with 3,000 employees and 1,200+ users, and cut its manual HR work by 90%."),
     looking_for=("how many employees, workers or staff they mention, whether they provide staff accommodation, "
                  "camps or housing, vehicles or a fleet, manpower supply, the sectors and countries they work in, "
                  "and how many sites or projects they run"),
-    subject="Staff, housing and fleet records at {name}",
+    subject="{topic} at {name}",  # topic comes from their facts: camps, fleet, or plain staff records
     categories={
         "Construction companies": [("office", "construction_company")],
         "Builders (contractors)": [("craft", "builder")],
@@ -99,6 +103,10 @@ FLOWSENSE = Offer(
     good_countries={"qatar", "united arab emirates", "uae", "saudi arabia", "oman", "kuwait", "bahrain"},
     results_need={"90%": ("3,000", "qatar"), "1,200": ("3,000", "qatar")},
     evidence=("size", "fit"),
+    proof=("I built Flowsense for companies like yours. The first version ran HR for a 3,000-employee company in "
+           "Qatar: 1,200+ staff used it, and it cut manual HR work by 90%. It also handles staff housing and fleet, "
+           "and it can import your existing Excel sheets as they are."),
+    close="Would a 15-minute demo be useful? I can send a short video first if that's easier.",
 )
 
 OFFERS = {o.key: o for o in (CONSULTING, FLOWSENSE)}
@@ -119,6 +127,12 @@ STAFF_RE = re.compile(
     # "a workforce of over 1,200", "manpower: 9,500"
     + r"|" + _STAFF_WORDS + r"\s*:?\s*(?:of\s+)?(?:over\s+|more than\s+|around\s+|about\s+)?(\d[\d,.]*)\s*\+?\s*(k\b)?",
     re.I)
+
+
+# Housing for their own workers, not flats they let or accommodation they find for clients.
+STAFF_HOUSING_RE = re.compile(
+    r"\b(?:staff|workers?'?|labou?r|employees?'?|workforce)\s+(?:accommodation|housing|camps?)\b"
+    r"|\baccommodation\s+camps?\b|\blabou?r\s+camps?\b|\bcamps?\s+(?:management|accommodation)\b", re.I)
 
 
 def staff_count(text: str) -> int | None:

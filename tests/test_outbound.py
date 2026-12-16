@@ -45,6 +45,8 @@ def llm(facts=GOOD_FACTS, paragraphs=(GOOD_PARAGRAPH,)):
             return facts
         if "first email" in system:
             return {"paragraph": paras.pop(0) if len(paras) > 1 else paras[0]}
+        if "Your site says" in system:  # offers with fixed proof: the model writes only the opening
+            return {"opening": paras.pop(0) if len(paras) > 1 else paras[0]}
         raise AssertionError("unexpected prompt")
     return FakeLLM(respond)
 
@@ -290,6 +292,40 @@ def test_a_result_needs_its_context():
     model = llm(paragraphs=(body, body))
     draft = agent.write_draft(fs, "Acme Contracting", "", [{"fact": "roads", "quote": "we build roads", "url": "a"}], model)
     assert any("90%" in x for x in draft["problems"])
+
+
+def test_fixed_proof_is_added_word_for_word_and_the_model_writes_only_the_opening():
+    fs = offers.FLOWSENSE
+    facts = [{"fact": "camps", "quote": "Acme runs accommodation camps for 900 workers", "url": "a"}]
+    opening = "Your site says Acme runs accommodation camps for 900 workers."
+    draft = agent.write_draft(fs, "Acme Contracting W.L.L. (Doha)", "", facts, llm(paragraphs=(opening,)))
+    assert draft["problems"] == []
+    assert draft["subject"] == "Staff and camp records at Acme Contracting"
+    assert draft["body"].startswith("Hi Acme Contracting team,\n\n" + opening)
+    assert fs.proof in draft["body"] and fs.close in draft["body"]
+    # The model may not repeat our claims itself: in the opening, 90% is a number their site doesn't give.
+    sneaky = "Your site says Acme runs accommodation camps for 900 workers. Flowsense cut HR work by 90%."
+    bad = agent.write_draft(fs, "Acme", "", facts, llm(paragraphs=(sneaky, sneaky)))
+    assert any("90%" in p for p in bad["problems"])
+
+
+def test_the_opening_is_one_sentence_about_them_with_no_guessed_problem():
+    # From real drafts: the second sentence is where a small model adds things the site never said.
+    assert agent.opening_shape("Your site says 400+ Employees. It must be challenging to manage so many vehicles.")
+    assert agent.opening_shape("Your site says our 750+ employees work in 30+ countries.")
+    assert agent.opening_shape("Your site says Acme has over 750 employees in 30+ countries.") == []
+    their_word = "Your site says Acme runs challenging projects."
+    assert agent.opening_shape(their_word, "We deliver challenging projects") == []
+    assert agent.short_name("Acme Blocks Factory مصنع أكمي") == "Acme Blocks Factory"
+
+
+def test_only_housing_for_their_own_workers_counts_as_camps():
+    assert offers.STAFF_HOUSING_RE.search("Accommodation Camps at Industrial Hubs")
+    assert offers.STAFF_HOUSING_RE.search("we provide staff accommodation for all workers")
+    # A letting agent's tenants and a mover finding homes for families are not staff housing.
+    assert not offers.STAFF_HOUSING_RE.search("placing individuals and families in suitable accommodations")
+    assert not offers.STAFF_HOUSING_RE.search("housing options for 2,000 tenants")
+    assert agent.subject_topic([{"quote": "a new fleet of closed-van trucks"}]) == "Driver and fleet records"
 
 
 def test_no_evidence_they_need_it_means_no_email(mailbox):

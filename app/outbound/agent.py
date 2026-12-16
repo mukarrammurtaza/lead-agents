@@ -60,6 +60,19 @@ Rules:
   (e.g. whether a short call would be useful). No hype, no flattery, no exclamation marks.
 - Use ONLY the facts about them and the offer text. No other numbers, names, clients, prices or promises."""
 
+OPENER_SYSTEM = """You write the first lines of a short email to a business that has never heard of the sender.
+
+Return ONLY a JSON object: {{"opening": "<one sentence, 12 to 35 words>"}}
+
+Rules:
+- Exactly one sentence. Start with "Your site says" and then one or two specific things from their website text
+  below, staying close to their own words but written as a normal English sentence about them
+  (e.g. "Your site says Acme has over 900 staff and runs its own accommodation camps.").
+  Write about them as "you" or by name, never "we" or "our".
+- Prefer how many staff they have, staff housing or camps, vehicles, and sites. Copy any number exactly as written.
+- Nothing else: no second sentence, no comment on how hard or challenging anything is, nothing about the sender.
+- No other numbers, names, problems, guesses or praise. No hype, no exclamation marks."""
+
 RISKY = ("guarantee", "discount", "free trial", "case stud", "our clients", "we've helped", "we have helped", "$",
          "£", "€", "!")
 
@@ -175,12 +188,17 @@ def _content(text: str) -> set[str]:
 
 
 def opener_unsupported(body: str, facts: list[dict], name: str) -> list[str]:
-    """The 'I saw on your website that...' sentence must be built mostly from their own words."""
-    m = re.match(r"\s*I saw on (?:your|their) website that (.+?[.!?])(?:\s|$)", body, re.S)
+    """The opening sentence ('I saw on your website that...' or 'Your site says...') must be built mostly from
+    their own words."""
+    m = re.match(r"\s*(?:I saw on (?:your|their) website that|Your (?:web)?site (?:says|mentions)(?: that)?) "
+                 r"(.+?[.!?])(?:\s|$)", body, re.S)
     if not m:
-        return ["doesn't open with 'I saw on your website that...'"]
+        return ["doesn't open with 'I saw on your website that...' or 'Your site says...'"]
     said = _content(m.group(1)) - _content(name) - {"website", "offer", "provide", "service"}
-    best = max((len(said & _content(f["quote"])) / max(1, len(said)) for f in facts), default=0)
+    # It may name one or two things from the site, so it is measured against the best quote or pair of quotes.
+    quotes = [_content(f["quote"]) for f in facts]
+    pairs = [a | b for i, a in enumerate(quotes) for b in quotes[i:]]
+    best = max((len(said & q) / max(1, len(said)) for q in pairs), default=0)
     if said and best < 0.6:
         missing = sorted(said - set().union(*(_content(f["quote"]) for f in facts)))
         return [f"opening says things their website doesn't ({', '.join(missing[:5])})"]
@@ -309,18 +327,22 @@ def write_draft(offer, name: str, contact: str, facts: list[dict], llm: LLM, tra
     # Only their own words go to the writer: a summary can stretch a quote, the quote can't.
     facts_text = json.dumps({"business": name, "from_their_website": [f["quote"] for f in facts]},
                             ensure_ascii=False)
-    allowed = f"{facts_text}\n{offer.about_us}\n{name}"
-    system = DRAFT_SYSTEM.format(seller=seller, about_us=offer.about_us)
+    fixed = bool(offer.proof)  # the model writes only the opening; our claims are added word for word below
+    allowed = f"{facts_text}\n{name}" if fixed else f"{facts_text}\n{offer.about_us}\n{name}"
+    system = OPENER_SYSTEM if fixed else DRAFT_SYSTEM.format(seller=seller, about_us=offer.about_us)
+    key = "opening" if fixed else "paragraph"
     user = f"Facts about them:\n{facts_text}"
     first, body, problems = None, "", []
     for attempt in (1, 2):
         try:
-            body = tidy(str(tracer.llm(AGENT, llm, f"write_email#{attempt}", system, user).data.get("paragraph", "")))
+            body = tidy(str(tracer.llm(AGENT, llm, f"write_email#{attempt}", system, user).data.get(key, "")))
             problems = unsupported(body, allowed, seller) if body else ["empty draft"]
             for phrase, context in offer.results_need.items():
                 if phrase in body and not any(c in body.lower() for c in context):
                     problems.append(f"'{phrase}' needs its context ({' or '.join(context)}): it isn't a promise to them")
             problems += opener_unsupported(body, facts, name)
+            if fixed:
+                problems += opening_shape(body, " ".join(f["quote"] for f in facts))
         except LLMError as e:
             body, problems = "", [str(e)]
         first = problems if first is None else first
@@ -328,10 +350,48 @@ def write_draft(offer, name: str, contact: str, facts: list[dict], llm: LLM, tra
             break
         user = (f"Facts about them:\n{facts_text}\n\nYour previous draft was rejected:\n- " + "\n- ".join(problems)
                 + f"\n\nPrevious draft:\n{body}\n\nRewrite it without those problems.")
-    greeting = f"Hi {contact.split()[0]}," if contact else f"Hi {name} team,"
-    full = f"{greeting}\n\n{body}\n\n{sign_off(seller)}" if body else ""
-    return {"subject": offer.subject.format(name=name), "body": full, "paragraph": body,
-            "problems": problems, "first_draft_problems": first, "contact_name": contact}
+    short = short_name(name)
+    greeting = f"Hi {contact.split()[0]}," if contact else f"Hi {short} team,"
+    middle = f"{body}\n\n{offer.proof}\n\n{offer.close}" if fixed else body
+    full = f"{greeting}\n\n{middle}\n\n{sign_off(seller)}" if body else ""
+    return {"subject": offer.subject.format(name=short, topic=subject_topic(facts)), "body": full,
+            "paragraph": body, "problems": problems, "first_draft_problems": first, "contact_name": contact}
+
+
+def opening_shape(opening: str, quotes: str = "") -> list[str]:
+    """With fixed proof, the opening is one checked sentence about them: no second sentence for guesses to hide in.
+    A word like 'challenging' is fine when it is their own word."""
+    problems, quotes = [], quotes.lower()
+    if len(re.findall(r"[.!?](?:\s|$)", opening.strip())) > 1:
+        problems.append("the opening must be one sentence")
+    if re.search(r"\b(?:we|our|us)\b", opening, re.I):
+        problems.append("the opening speaks as them ('we', 'our'): write about them")
+    if any(w in opening.lower() and w not in quotes for w in ("challeng", "must be", "difficult", "struggl", "hard to")):
+        problems.append("the opening guesses at a problem they didn't mention")
+    return problems
+
+
+_SUFFIX = re.compile(r"[\s,]+(?:W\.?L\.?L\.?|L\.?L\.?C\.?|Co\.?(?:\s+Ltd\.?)?|Ltd\.?|Company|Est\.?|S\.?P\.?C\.?)\s*$",
+                     re.I)
+
+
+def short_name(name: str) -> str:
+    """'Acme Chemicals (Doha, Qatar)' -> 'Acme Chemicals'; 'Northwind Construction Co Ltd' -> 'Northwind Construction'."""
+    out = re.sub(r"\s*\([^)]*\)", "", name)
+    out = re.sub(r"[\u0600-\u06FF]+", "", out).strip()  # an Arabic name after the English one
+    while (cut := _SUFFIX.sub("", out)) != out and cut:
+        out = cut.strip()
+    return out or name
+
+
+def subject_topic(facts: list[dict]) -> str:
+    """Name what their own site talks about: camps first, then vehicles, else staff records."""
+    text = " ".join(f.get("quote", "") for f in facts).lower()
+    if offers.STAFF_HOUSING_RE.search(text):
+        return "Staff and camp records"
+    if re.search(r"\b(?:fleet|vehicles?|trucks?|trailers?|drivers?)\b", text):
+        return "Driver and fleet records"
+    return "Staff records"
 
 
 def sign_off(seller: str) -> str:
